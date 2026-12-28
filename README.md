@@ -30,7 +30,7 @@ Run the same executable again to reuse your choices. Hold **Shift** at startup o
 | Series X | Balanced | Balanced | 1 | 70% | 50% |
 | Series X | Quality | Quality | 0 | 90% | 65% |
 
-Render scale depends on an active upscaler. GPU-specific features such as XeSS frame generation require separate compatible runtimes and drivers. The package does not bundle XeSS, DLSS or Streamline. The engine may offer optional runtime downloads. New scenes can still trigger compilation, especially before a pipeline list exists.
+Render scale depends on an active upscaler. GPU-specific features such as XeSS frame generation require separate compatible runtimes and drivers. The package does not bundle XeSS, DLSS or Streamline. The engine may offer optional runtime downloads. The upstream fixed-save benchmark is disabled. New scenes can still trigger compilation, especially before a pipeline list exists.
 
 ## Moving from another launcher
 

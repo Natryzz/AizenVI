@@ -16,7 +16,7 @@ Run the executable, select your game folder, choose your profile, then click **P
 
 ### Before you install
 
-This build is unsigned. Verify the download against **SHA256SUMS.txt**. Windows x64, .NET Framework 4.8, a compatible DirectX 12 GPU and suitable drivers are required. Optional GPU vendor runtimes are separate. Newly encountered pipelines can still compile during gameplay. Hardware compatibility and in-game performance have not been benchmarked for this release.
+This build is unsigned. Verify the download against **SHA256SUMS.txt**. Windows x64, .NET Framework 4.8, a compatible DirectX 12 GPU and suitable drivers are required. Optional GPU vendor runtimes are separate. The optional fixed-save benchmark is disabled because its sample save is excluded. Newly encountered pipelines can still compile during gameplay. Hardware compatibility and in-game performance have not been benchmarked for this release.
 
 ### Source
 
