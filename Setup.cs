@@ -43,7 +43,7 @@ sealed class Profile {
         return p;
     }
     public void ApplyMode(string dir){
-        string file=Path.Combine(dir,@"home\data\7952987A\settings.ini");
+        string file=Path.Combine(Extras.Home,@"data\7952987A\settings.ini");
         bool exists=File.Exists(file);
         string ini=exists?File.ReadAllText(file,new UTF8Encoding(false,true)):"";
         string nl=ini.Contains("\r\n")||ini.Length==0?"\r\n":"\n";
@@ -230,7 +230,7 @@ sealed class Setup:Form{
     void Add(ActionTile a,string text,int kind,int left,int top,int w,int h){
         a.Text=text;a.AccessibleName=text;a.Kind=kind;a.SetBounds(left,top+(kind==3?0:Offset),w,h);Controls.Add(a);
     }
-    readonly ActionTile back=new ActionTile();
+    readonly ActionTile back=new ActionTile(),import=new ActionTile(),runtimes=new ActionTile();
     int page;
     readonly Timer motion=new Timer{Interval=15};
     readonly Stopwatch elapsed=new Stopwatch();
@@ -289,7 +289,7 @@ sealed class Setup:Form{
     void LayoutPage(int n){
         go.Visible=true;page=n;warning="";
         path.Visible=pick.Visible=n==1;
-        back.Visible=n>0;
+        back.Visible=n>0;import.Visible=runtimes.Visible=n==0;
         u.Visible=s.Visible=n>=2;x.Visible=n==3;
         go.Text=n==0?"Get started":n==3?"Prepare & play":"Continue";
         go.AccessibleName=go.Text;
@@ -391,6 +391,8 @@ sealed class Setup:Form{
             Add(pick,"Browse",0,638,318,122,55);
             Add(u,"",2,40,305+Offset,232,90);Add(s,"",2,284,305+Offset,232,90);Add(x,"",2,528,305+Offset,232,90);
             u.Click+=delegate{Choose(0);};s.Click+=delegate{Choose(1);};x.Click+=delegate{Choose(2);};
+            Add(import,"Import saves",0,40,428,153,52);Add(runtimes,"Runtimes",0,202,428,132,52);
+            import.Click+=delegate{Extras.ImportDialog(this);};runtimes.Click+=delegate{Extras.Runtimes(this,dir);};
             Add(back,"\u2190    Back",0,40,428,122,52);
             Add(go,"Continue",1,535,428,225,52);Add(close,"Close",3,747,16,35,35);
             using(var circle=new GraphicsPath()){circle.AddEllipse(1,1,33,33);close.Region=new Region(circle);}

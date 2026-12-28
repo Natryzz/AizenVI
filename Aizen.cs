@@ -140,7 +140,8 @@ class Play {
         return label+String.Format(inv,"{0} samples | {1:F1} rendered FPS | {2:F1} displayed FPS\r\nOver budget in {3}/{0} samples | peak excess {4} MiB\r\nWorst frame {5:F1} ms | {6}/{0} intervals with a frame >= 100 ms\r\nTexture fallback enabled in log: {7}", samples,real/samples,shown/samples,over,peak,longest,hitches,rrb);
     }
     static void Report(string dir) {
-        string logs=Path.Combine(dir,@"home\logs");
+        string logs=Path.Combine(Extras.Home,"logs");
+        if(!Directory.Exists(logs))return;
         var files=Directory.GetFiles(logs,"suspect-native-play-*-native.log");
         Array.Sort(files,StringComparer.Ordinal);
         var text=new System.Text.StringBuilder("AIZENVI 1.0.0   /   PERFORMANCE\r\n\r\nEstimated gameplay from the first full interval after 4000 MiB GPU use. Partial intervals at mode switches excluded.\r\nMenu time may be included. Compare similar routes.\r\n");
@@ -207,6 +208,7 @@ class Play {
 
     [STAThread] static void Main(string[] args) {
         try {
+            System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
             var dir=AppDomain.CurrentDomain.BaseDirectory;
             if(args.Length==1 && args[0]=="--preview"){
                 using(var splash=new Startup(null))using(var img=new Bitmap(376,132)){
@@ -217,10 +219,10 @@ class Play {
                 return;
             }
             if(args.Length==1 && args[0]=="--live-icon"){MatchIcon(dir,DateTime.MinValue);return;}
-            dir=Distribution.Prepare(args);
+            if(Array.IndexOf(args,"--preview-setup")<0)dir=Distribution.Prepare(args);
             if(args.Length==1&&args[0]=="--portable-check")return;
             string exe=Path.Combine(dir,"suspect-native.exe");
-            string config=Path.Combine(dir,"AizenVI.local");
+            string config=Path.Combine(Extras.Home,"AizenVI.local");
             var p=Profile.Load(config);
             bool check=Array.IndexOf(args,"--check")>=0;
             if(Array.IndexOf(args,"--preview-setup")>=0){
@@ -240,6 +242,7 @@ class Play {
                 if(!running.HasExited)throw new Exception("A session is already running. Wait for it to finish.");
             }
             bool setup=p.Folder.Length==0 || Array.IndexOf(args,"--setup")>=0 || (Control.ModifierKeys&Keys.Shift)!=0;
+            if(!check){Directory.CreateDirectory(Extras.Home);if(Extras.CheckUpdate())return;}
             if(p.Folder.Length==0){
                 string local=Path.Combine(dir,"AizenVI.controller");
                 if(File.Exists(local))p.Folder=Profile.Find(File.ReadAllText(local).Trim());
@@ -262,16 +265,15 @@ class Play {
             env["SUSPECT_NATIVE_PRELOAD_WINDOW"]="0";
             env["AIZEN_PREPARE_FIRST"]="1";
             env["SUSPECT_NATIVE_GAME_DIR"]=game;
-            env["SUSPECT_NATIVE_HOME"]=dir+"home";
-            env["SUSPECT_NATIVE_DATA_DIR"]=dir+@"home\data";
+            env["SUSPECT_NATIVE_HOME"]=Extras.Home;
+            env["SUSPECT_NATIVE_DATA_DIR"]=Path.Combine(Extras.Home,"data");
             env["SUSPECT_NATIVE_CACHE_DIR"]=dir+@"home\cache-next";
-            env["SUSPECT_NATIVE_MODS_DIR"]=dir+@"home\mods";
+            env["SUSPECT_NATIVE_MODS_DIR"]=Path.Combine(Extras.Home,"mods");
             env["SUSPECT_NATIVE_UPDATE_CHECK"]="0"; env["SUSPECT_NATIVE_LOG"]="info";
             if(File.Exists(dir+"AizenVI.controller"))env["SUSPECT_NATIVE_MNK"]="0";
             env["SUSPECT_NATIVE_NO_PADS"]="0";
-            env["SUSPECT_NATIVE_DLSS_PATH"]=dir+"dlss";
-            env["SUSPECT_NATIVE_STREAMLINE_DIR"]=dir+"streamline";
-            env["SUSPECT_NATIVE_XESS_PATH"]=dir+"xess";
+            string xess=Path.Combine(Extras.Home,"xess");
+            if(Directory.Exists(xess))env["SUSPECT_NATIVE_XESS_PATH"]=xess;
             if(File.Exists(dir+"AizenVI.controller") && File.Exists(dir+@"xess\libxess_fg.dll") && File.Exists(dir+@"xess\libxell.dll"))env["SUSPECT_NATIVE_FRAME_GENERATOR"]="xess";
             if(File.Exists(dir+"AizenVI.controller"))env["SUSPECT_NATIVE_RRB"]="0";
             const string workers="SUSPECT_NATIVE_SUBRENDER_WORKERS";
@@ -301,7 +303,7 @@ class Play {
                 if(!cancelled&&!ready&&!process.HasExited&&(!setup||status.Started))
                     using(var splash=new Startup(process,status))splash.ShowDialog();
                 process.WaitForExit();iconThread.Join(1500);Update(dir);
-                if(!cancelled&&process.ExitCode!=0)throw new Exception("Aizen exited with code "+process.ExitCode+".\n"+status.Error+"\nLogs are in "+dir+@"home\logs");
+                if(!cancelled&&process.ExitCode!=0)throw new Exception("Aizen exited with code "+process.ExitCode+".\n"+status.Error+"\nLogs are in "+Path.Combine(Extras.Home,"logs"));
             }
         } catch(Exception e){
             Environment.ExitCode=3;

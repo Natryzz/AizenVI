@@ -4,12 +4,15 @@ AizenVI 1.0.0 is the first public Windows x64 build. Download **AizenVI-1.0.0-wi
 
 - Animated monochrome setup with drag-and-drop game folder selection.
 - Series S and Series X profiles, each with Performance, Balanced and Quality presets.
+- Optional save import for compatible 7952987A profiles, with a backup before replacement.
+- Runtime setup for Microsoft Visual C++ x64, DLSS, FSR and XeSS.
+- Update or Skip prompt for newer stable GitHub releases. Open the downloaded EXE to switch versions.
 - Shader translation and known pipeline preparation with progress and elapsed time.
 - Compact launch splash on repeat starts. Hold **Shift** to reopen setup.
 
 ### Getting started
 
-Run the executable, select your game folder, choose your profile, then click **Prepare & play**. Series S Balanced is the default. The runtime unpacks to `%LOCALAPPDATA%\AizenVI\1.0.0`. Existing saves from other builds are not imported automatically.
+Run the executable, select your game folder, choose your profile, then click **Prepare & play**. Series S Balanced is the default. The runtime unpacks to `%LOCALAPPDATA%\AizenVI\1.0.0`. Settings and saves use `%APPDATA%\app.aizeniv.build`. To move a compatible save profile, choose **Import saves** on the welcome screen. Import replaces the whole profile and keeps a backup. Hold Shift at launch to access these tools later.
 
 ### Before you install
 

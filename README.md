@@ -13,7 +13,7 @@ You need 64-bit Windows, .NET Framework 4.8, a DirectX 12 capable graphics card 
 ## First launch
 
 1. Run **AizenVI-1.0.0-win-x64.exe**. The app unpacks its runtime under `%LOCALAPPDATA%\AizenVI\1.0.0`. Keep free space there for generated files.
-2. Browse to the game folder or drop it onto the folder screen. AizenVI checks for `game_scarlett_master.exe`, `common.rpf` and the `data` folder.
+2. Optionally use **Import saves** or **Runtimes** on the welcome screen. Browse to the game folder or drop it onto the folder screen. AizenVI checks for `game_scarlett_master.exe`, `common.rpf` and the `data` folder.
 3. Select Series S or Series X and choose a preset. Start with **Series S · Balanced** if unsure.
 4. Click **Prepare & play**. The first run can take time. You may minimize preparation. The compact splash appears as the game starts.
 
@@ -32,9 +32,19 @@ Run the same executable again to reuse your choices. Hold **Shift** at startup o
 
 Render scale depends on an active upscaler. GPU-specific features such as XeSS frame generation require separate compatible runtimes and drivers. The package does not bundle XeSS, DLSS or Streamline. The engine may offer optional runtime downloads. New scenes can still trigger compilation, especially before a pipeline list exists.
 
+## Moving from another launcher
+
+Choose **Import saves** and select a compatible `saves` folder or its parent. Close the previous launcher first. AizenVI recognizes the 7952987A profile with the standard 0009000000000001 account and versioned SARC save slots. A single loose file or a different console/account layout is unsupported. Importing replaces the entire AizenVI save profile after confirmation and file verification. It does not merge individual slots. The original folder is left in place.
+
+## Runtimes and updates
+
+**Runtimes** opens the Microsoft Visual C++ x64 installer download or installs optional NVIDIA DLSS, AMD FSR or Intel XeSS components. Choose only features supported by your hardware. Direct3D Agility and SDL3 are bundled. Internet access is required to download optional components.
+
+On startup the launcher checks GitHub for a newer stable release. **Skip** continues this launch. **Update** lets you save a new executable and checks it against GitHub’s SHA-256 digest. Open the downloaded file to switch versions. If a matching digest is unavailable, the launcher opens the official release page instead. An offline or unsuccessful check does not block launch.
+
 ## Local data and support
 
-Settings and saves live under `%LOCALAPPDATA%\AizenVI\1.0.0\home\data`. Back this up before removing the runtime. Existing test installations are separate. This build does not import their saves automatically.
+Settings and saves live under `%APPDATA%\app.aizeniv.build\data\7952987A`. Back this up before removing the runtime. Previous save profiles are kept in `%APPDATA%\app.aizeniv.build\backups`. Your launcher profile, settings, saves and optional SDKs use the same roaming home between releases. Engine binaries and the shader cache remain local.
 
 [Report a problem](https://github.com/Natryzz/AizenVI/issues) with your GPU, driver, profile and steps to reproduce. Remove personal paths and identifiers from any log excerpts.
 
