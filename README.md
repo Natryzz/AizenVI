@@ -1,6 +1,6 @@
 # AizenVI
 
-A Windows x64 launcher for the Suspect Native engine. Choose a console profile and a graphics preset, prepare known shaders and pipelines, then launch from the same executable next time.
+A Windows x64 launcher for VI Native engine. Choose a console profile and a graphics preset, prepare known shaders and pipelines, then launch from the same executable next time.
 
 [Download AizenVI 1.0.0 for Windows x64](https://github.com/Natryzz/AizenVI/releases/download/v1.0.0/AizenVI-1.0.0-win-x64.exe) · [Release files and checksums](https://github.com/Natryzz/AizenVI/releases/tag/v1.0.0)
 
