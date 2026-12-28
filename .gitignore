@@ -1,0 +1,6 @@
+runtime/
+*.exe
+*.log
+*.local
+*.controller
+AizenVI-test/
