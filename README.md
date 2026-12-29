@@ -1,17 +1,19 @@
-# AizenVI
+# AizenVI — GTA VI launcher for Windows x64
 
-## [💬 Join the AizenVI Discord](https://discord.gg/XrKPNMmcdT)
+AizenVI is an independent, open-source launcher for Grand Theft Auto VI (GTA VI) on Windows. Choose a graphics preset, prepare shaders and pipelines, and import compatible saves. After setup, open the dashboard or launch straight into the game.
 
-Get help, share screenshots and performance results, or send feedback in English or French.
+**[Download AizenVI for Windows](https://github.com/Natryzz/AizenVI/releases/latest)** · **[Join Discord](https://discord.gg/XrKPNMmcdT)** · [Project website](https://natryzz.github.io/AizenVI/) · [Compare presets](#presets)
 
-> [!IMPORTANT]
-> NVIDIA is the primary GPU target. AMD support is experimental. Intel graphics are unsupported.
+![AizenVI dashboard preview with Series X, Quality and Direct launch selected](docs/dashboard.png)
 
-A Windows x64 launcher for VI Native engine. Choose a console profile and a graphics preset, prepare known shaders and pipelines, then launch from the same executable next time.
+## What you can do with AizenVI
 
-[Download AizenVI 1.0.1 for Windows x64](https://github.com/Natryzz/AizenVI/releases/download/v1.0.1/AizenVI-1.0.1-win-x64.exe) · [Release files and checksums](https://github.com/Natryzz/AizenVI/releases/tag/v1.0.1)
+- Choose between Series S and Series X profiles, each with Performance, Balanced and Quality presets.
+- Search graphics settings in the dashboard or open the in-game menu with **F10**.
+- Reuse compatible shader and pipeline caches across launcher updates.
+- Import a supported save profile with a backup of the current one.
 
-![AizenVI first launch](docs/setup.png)
+You need your own game files. NVIDIA is the primary GPU target. AMD support is experimental. Intel graphics are unsupported.
 
 ## Before you start
 
@@ -19,7 +21,7 @@ You need 64-bit Windows, .NET Framework 4.8, a DirectX 12–capable NVIDIA graph
 
 ## First launch
 
-1. Run **AizenVI-1.0.1-win-x64.exe**. The app unpacks its runtime under `%LOCALAPPDATA%\AizenVI\shared`. Keep free space there for generated files.
+1. Open the [latest release](https://github.com/Natryzz/AizenVI/releases/latest) and run the Windows x64 EXE. The app unpacks its runtime under `%LOCALAPPDATA%\AizenVI\shared`. Keep free space there for generated files.
 2. Optionally use **Import saves** or **Runtimes** on the welcome screen. Browse to the game folder or drop it onto the folder screen. AizenVI checks for `game_scarlett_master.exe`, `common.rpf` and the `data` folder.
 3. Select Series S or Series X and choose a preset. Start with **Series S · Balanced** if unsure.
 4. Click **Prepare & play**. The first run can take time. You may minimize preparation. The compact splash appears as the game starts.
