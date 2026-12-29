@@ -13,11 +13,7 @@ using System.Web.Script.Serialization;
 using System.Collections.Generic;
 
 static class Extras {
-#if LOCAL_DESKTOP
-    public static readonly string Home=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"home");
-#else
-    public static readonly string Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"app.aizeniv.build");
-#endif
+    public static string Home {get{return RuntimeHome.Desktop?Path.Combine(RuntimeHome.Local,"home"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"app.aizeniv.build");}}
     public static string Hash(string path){
         using(var sha=SHA256.Create())using(var f=File.OpenRead(path))
             return BitConverter.ToString(sha.ComputeHash(f)).Replace("-","").ToLowerInvariant();
@@ -123,7 +119,7 @@ static class Extras {
             string[] markers={Path.Combine(Environment.SystemDirectory,"vcruntime140_1.dll"),Path.Combine(Home,@"nvidia-sdk\Streamline\bin\x64\nvngx_dlss.dll"),Path.Combine(Home,@"amd-fidelityfx\amd_fidelityfx_loader_dx12.dll"),Path.Combine(Home,@"xess\libxess_fg.dll")};
             var status=Line(f,"GPU runtimes are optional.",299,430);
             bool busy=false;
-            f.FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy)e.Cancel=true;};
+            f.FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy&&f.DialogResult!=DialogResult.OK)e.Cancel=true;};
             for(int i=0;i<4;i++){
                 int idx=i;
                 Line(f,names[i],54+i*60,245);
@@ -173,30 +169,25 @@ static class Extras {
     static async Task DownloadUpdate(Form owner,Label status,string tag,string expected){
         string name="AizenVI-"+tag.Substring(1)+"-win-x64.exe";
         string url=Repo+"/releases/download/"+tag+"/"+name;
-        using(var dialog=new SaveFileDialog{FileName=name,Filter="AizenVI application|*.exe",OverwritePrompt=true}){
-            if(dialog.ShowDialog(owner)!=DialogResult.OK)return;
-            string final=dialog.FileName;
-            if(File.Exists(final))throw new IOException("Choose a new filename. The running copy will stay intact.");
-            string temp=final+"."+Guid.NewGuid().ToString("N")+".partial";
-            try{
-                using(var web=new WebClient()){
-                    web.Headers["User-Agent"]="AizenVI";
-                    web.DownloadProgressChanged+=delegate(object sender,DownloadProgressChangedEventArgs e){status.Text="Downloading    "+e.ProgressPercentage+"%";};
-                    await web.DownloadFileTaskAsync(new Uri(url),temp);
-                }
-                if(await Task.Run(()=>Hash(temp))!=expected)throw new IOException("Download verification failed.");
-                File.WriteAllText(temp+":Zone.Identifier","[ZoneTransfer]\r\nZoneId=3\r\nHostUrl="+url+"\r\n");
-                File.Move(temp,final);
-                MessageBox.Show(owner,"Verified download. Open this file to use the update:\n"+final,"AizenVI");
-                owner.DialogResult=DialogResult.OK;
-            }finally{if(File.Exists(temp))File.Delete(temp);}
-        }
+        Directory.CreateDirectory(Updates.Store);
+        string temp=Path.Combine(Updates.Store,Guid.NewGuid().ToString("N")+".partial");
+        try{
+            using(var web=new WebClient()){
+                web.Headers["User-Agent"]="AizenVI";
+                web.DownloadProgressChanged+=delegate(object sender,DownloadProgressChangedEventArgs e){status.Text="Downloading   "+e.ProgressPercentage+"%";};
+                await web.DownloadFileTaskAsync(new Uri(url),temp);
+            }
+            status.Text="Verifying and installing…";
+            File.WriteAllText(temp+":Zone.Identifier","[ZoneTransfer]\r\nZoneId=3\r\nHostUrl="+url+"\r\n");
+            await Updates.Install(temp,tag,expected);
+            owner.DialogResult=DialogResult.OK;
+        }finally{if(File.Exists(temp))File.Delete(temp);}
     }
     public static bool CheckUpdate(){
         try{
             var task=Task.Run(delegate{
                 var req=(HttpWebRequest)WebRequest.Create("https://api.github.com/repos/Natryzz/AizenVI/releases/latest");
-                req.UserAgent="AizenVI/1.0.0";req.Timeout=2500;req.ReadWriteTimeout=2500;
+                req.UserAgent="AizenVI/1.0.1";req.Timeout=2500;req.ReadWriteTimeout=2500;
                 using(var res=req.GetResponse())using(var sr=new StreamReader(res.GetResponseStream()))return sr.ReadToEnd();
             });
             if(!task.Wait(2800))return false;
@@ -205,7 +196,7 @@ static class Extras {
             string digest=AssetHash(task.Result,tag);
             using(var f=Panel("Update",176)){
                 Line(f,"AizenVI "+tag.Substring(1)+" is available.",8,430).Font=new Font("Segoe UI",14,FontStyle.Bold);
-                var status=Line(f,digest==null?"Open the official release page on GitHub.":"Download the new version or keep playing.",50,430);
+                var status=Line(f,digest==null?"Open the official release page on GitHub.":"Update now and keep a rollback copy.",50,430);
                 var skip=ButtonAt(f,"Skip",21,105,142,0);
                 var update=ButtonAt(f,"Update",265,105,185,1);
                 skip.DialogResult=DialogResult.Cancel;

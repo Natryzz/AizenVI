@@ -9,7 +9,7 @@ Get help, share screenshots and performance results, or send feedback in English
 
 A Windows x64 launcher for VI Native engine. Choose a console profile and a graphics preset, prepare known shaders and pipelines, then launch from the same executable next time.
 
-[Download AizenVI 1.0.0 for Windows x64](https://github.com/Natryzz/AizenVI/releases/download/v1.0.0/AizenVI-1.0.0-win-x64.exe) · [Release files and checksums](https://github.com/Natryzz/AizenVI/releases/tag/v1.0.0)
+[Download AizenVI 1.0.1 for Windows x64](https://github.com/Natryzz/AizenVI/releases/download/v1.0.1/AizenVI-1.0.1-win-x64.exe) · [Release files and checksums](https://github.com/Natryzz/AizenVI/releases/tag/v1.0.1)
 
 ![AizenVI first launch](docs/setup.png)
 
@@ -19,7 +19,7 @@ You need 64-bit Windows, .NET Framework 4.8, a DirectX 12–capable NVIDIA graph
 
 ## First launch
 
-1. Run **AizenVI-1.0.0-win-x64.exe**. The app unpacks its runtime under `%LOCALAPPDATA%\AizenVI\1.0.0`. Keep free space there for generated files.
+1. Run **AizenVI-1.0.1-win-x64.exe**. The app unpacks its runtime under `%LOCALAPPDATA%\AizenVI\shared`. Keep free space there for generated files.
 2. Optionally use **Import saves** or **Runtimes** on the welcome screen. Browse to the game folder or drop it onto the folder screen. AizenVI checks for `game_scarlett_master.exe`, `common.rpf` and the `data` folder.
 3. Select Series S or Series X and choose a preset. Start with **Series S · Balanced** if unsure.
 4. Click **Prepare & play**. The first run can take time. You may minimize preparation. The compact splash appears as the game starts.
@@ -38,7 +38,7 @@ Choose **Dashboard** under **Startup** to see the launcher before each game, or 
 | **F9** in game | Cycle through FPS only, compact, full and off |
 | **F4** in game | Toggle the standalone FPS line |
 
-Already using the earlier 1.0.0 build? Download the new EXE manually and open it instead. The updater only prompts for higher version numbers.
+Upgrading from 1.0.0? Open the new EXE once and keep the old installation in place until migration finishes. The first run copies caches to the shared directory. Allow space for a second copy. Driver or hardware changes and a different program path can trigger pipeline preparation.
 
 ## Presets
 
@@ -61,7 +61,7 @@ Choose **Import saves** and select a compatible `saves` folder or its parent. Cl
 
 **Runtimes** opens the Microsoft Visual C++ x64 installer download or installs optional NVIDIA DLSS, AMD FSR or Intel XeSS components. FSR and XeSS are optional features on compatible NVIDIA hardware. Direct3D Agility and SDL3 are bundled. Internet access is required to download optional components.
 
-On startup the launcher checks GitHub for a newer stable release. **Skip** continues this launch. **Update** lets you save a new executable and checks it against GitHub’s SHA-256 digest. Open the downloaded file to switch versions. If a matching digest is unavailable, the launcher opens the official release page instead. An offline or unsuccessful check does not block launch.
+Choose **Update** to download the next stable release and install it automatically after checksum and runtime checks, or **Skip** to keep playing. If the GitHub digest is unavailable, use the release page. After an automatic update, keep using the same shortcut. Hold **Ctrl + Shift** on launch or run with `--rollback` to switch back to the previous launcher. Rollback leaves game saves and settings in place.
 
 ## Local data and support
 

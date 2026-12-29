@@ -44,7 +44,7 @@ class Startup : Form {
             g.ResetTransform();
             g.DrawString("A I Z E N   VI",brand,Brushes.White,106,36);
             string message="Launching game";
-            if(status!=null)lock(status)if(status.Busy)message=status.Title+(status.Fraction>=0?"   "+Math.Floor(status.Fraction*100)+"%":"");
+            if(status!=null)lock(status)if(!status.Started&&!status.Busy)message="Checking game files";else if(status.Busy)message=status.Title+(status.Fraction>=0?"   "+Math.Floor(status.Fraction*100)+"%":"");
             g.DrawString(message,caption,Brushes.Silver,108,70);
         }
         int x=(int)(142-142*Math.Cos(clock.ElapsedMilliseconds*Math.PI/1400.0));
@@ -53,6 +53,50 @@ class Startup : Form {
 }
 class Play {
     public static volatile bool ready;
+    static readonly Stopwatch startupClock=new Stopwatch();
+    static readonly object startupLog=new object();
+    static volatile bool startingGame;
+    static void Mark(string phase){
+        if(!startupClock.IsRunning)return;
+        try{
+            lock(startupLog){
+                var folder=Path.Combine(Extras.Home,"logs");
+                Directory.CreateDirectory(folder);
+                File.AppendAllText(Path.Combine(folder,"Aizen-startup.log"),
+                    DateTime.Now.ToString("s")+"  "+startupClock.ElapsedMilliseconds+" ms  "+phase+Environment.NewLine);
+            }
+        }catch(IOException){}catch(UnauthorizedAccessException){}
+    }
+    // Read small startup indexes and local SDK files while the host verifies the
+    // game. Never load code, edit caches or wait for the worker before playing.
+    static void WarmStartup(string dir,ProgressInfo status){
+        if(Environment.GetEnvironmentVariable("AIZEN_READ_AHEAD")=="0")return;
+        var timer=Stopwatch.StartNew();
+        byte[] buffer=new byte[256*1024];
+        int bytes=0;
+        Action<string,int> warm=(file,limit)=>{
+            try{
+                if(!File.Exists(file)||ready||timer.ElapsedMilliseconds>5500)return;
+                using(var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete,4096,FileOptions.None)){
+                    int left=limit*1024*1024;
+                    while(left>0&&!ready&&timer.ElapsedMilliseconds<5500){
+                        lock(status)if(status.Busy)return;
+                        int n=stream.Read(buffer,0,Math.Min(left,buffer.Length));
+                        if(n==0)break;
+                        left-=n;bytes+=n;
+                    }
+                }
+            }catch(IOException){}catch(UnauthorizedAccessException){}
+        };
+        warm(Path.Combine(dir,@"native\render.pack"),3);
+        warm(Path.Combine(dir,@"home\cache-next\pipelines\pc\pipelines.list"),8);
+        warm(Path.Combine(dir,@"home\cache-next\pipelines\pc\drawn.bin"),4);
+        warm(Path.Combine(dir,@"dlss\nvngx_dlss.dll"),64);
+        warm(Path.Combine(RuntimeHome.Desktop?dir:Extras.Home,@"xess\libxess_fg.dll"),24);
+        warm(Path.Combine(dir,@"native\render.pipelines"),64);
+        Mark("Read ahead "+(bytes/1048576)+" MiB in "+timer.ElapsedMilliseconds+" ms");
+    }
+
 
     static string MeasureMode(string file, bool fg) {
         var inv=System.Globalization.CultureInfo.InvariantCulture;
@@ -144,7 +188,7 @@ class Play {
         if(!Directory.Exists(logs))return;
         var files=Directory.GetFiles(logs,"suspect-native-play-*-native.log");
         Array.Sort(files,StringComparer.Ordinal);
-        var text=new System.Text.StringBuilder("AIZENVI 1.0.0   /   PERFORMANCE\r\n\r\nEstimated gameplay from the first full interval after 4000 MiB GPU use. Partial intervals at mode switches excluded.\r\nMenu time may be included. Compare similar routes.\r\n");
+        var text=new System.Text.StringBuilder("AIZENVI 1.0.1   /   PERFORMANCE\r\n\r\nEstimated gameplay from the first full interval after 4000 MiB GPU use. Partial intervals at mode switches excluded.\r\nMenu time may be included. Compare similar routes.\r\n");
         for(int i=files.Length-1;i>=Math.Max(0,files.Length-3);--i){
             string off=MeasureMode(files[i],false),on=MeasureMode(files[i],true);
             text.AppendLine().AppendLine(Path.GetFileName(files[i]));
@@ -180,7 +224,7 @@ class Play {
                 try {
                     if(p.MainWindowHandle==IntPtr.Zero || p.StartTime.ToUniversalTime()<earliest ||
                         !String.Equals(p.MainModule.FileName,target,StringComparison.OrdinalIgnoreCase))continue;
-                    ready=true; if(
+                    if(!ready){ready=true;Mark("Game window visible");} if(
                         !(p.MainWindowTitle.StartsWith("SUSPECT NATIVE",StringComparison.OrdinalIgnoreCase)||p.MainWindowTitle=="Aizen"))continue;
                     IntPtr h=p.MainWindowHandle;
                     using(var large=new System.Drawing.Icon(ico,48,48))
@@ -202,7 +246,7 @@ class Play {
                     }
                 }catch(Exception){continue;}
             }
-            System.Threading.Thread.Sleep(1000);
+            System.Threading.Thread.Sleep(startingGame && !ready ? 100 : 750);
         }
     }
 
@@ -219,16 +263,20 @@ class Play {
                 return;
             }
             if(args.Length==1 && args[0]=="--live-icon"){MatchIcon(dir,DateTime.MinValue);return;}
-#if !LOCAL_DESKTOP
-            if(Array.IndexOf(args,"--preview-setup")<0)dir=Distribution.Prepare(args);
-#endif
-            if(args.Length==1&&args[0]=="--portable-check")return;
+            bool previewSetup=Array.IndexOf(args,"--preview-setup")>=0;
+            bool probe=args.Length==1&&args[0]=="--update-probe";
+            bool portable=args.Length==1&&args[0]=="--portable-check";
+            if(probe||portable){Distribution.Prepare(args);return;}
+            RuntimeHome.Desktop=Array.IndexOf(args,"--local-profile")>=0;
+            bool install=Array.IndexOf(args,"--install-update")>=0;
+            if(!previewSetup){
+                RuntimeHome.RequireIdle();
+                if(!install&&Array.IndexOf(args,"--check")<0&&Updates.Route(args))return;
+                dir=Distribution.Prepare(args);
+                if(install)return;
+            }
             string exe=Path.Combine(dir,"suspect-native.exe");
-#if LOCAL_DESKTOP
-            string config=Path.Combine(dir,"AizenVI.local");
-#else
-            string config=Path.Combine(Extras.Home,"AizenVI.local");
-#endif
+            string config=Path.Combine(RuntimeHome.Desktop?dir:Extras.Home,"AizenVI.local");
             var p=Profile.Load(config);
             bool check=Array.IndexOf(args,"--check")>=0;
             if(Array.IndexOf(args,"--preview-setup")>=0){
@@ -250,9 +298,7 @@ class Play {
             bool setup=p.Folder.Length==0 || Array.IndexOf(args,"--setup")>=0 || (Control.ModifierKeys&Keys.Shift)!=0;
             if(!check){
                 Directory.CreateDirectory(Extras.Home);
-#if !LOCAL_DESKTOP
-                if(Extras.CheckUpdate())return;
-#endif
+                if(Array.IndexOf(args,"--resume-update")<0 && Extras.CheckUpdate())return;
             }
             if(p.Folder.Length==0){
                 string local=Path.Combine(dir,"AizenVI.controller");
@@ -287,18 +333,16 @@ class Play {
             env["SUSPECT_NATIVE_GAME_DIR"]=game;
             env["SUSPECT_NATIVE_HOME"]=Extras.Home;
             env["SUSPECT_NATIVE_DATA_DIR"]=Path.Combine(Extras.Home,"data");
-            env["SUSPECT_NATIVE_CACHE_DIR"]=dir+@"home\cache-next";
+            env["SUSPECT_NATIVE_CACHE_DIR"]=RuntimeHome.Cache(dir);
             env["SUSPECT_NATIVE_MODS_DIR"]=Path.Combine(Extras.Home,"mods");
             env["SUSPECT_NATIVE_UPDATE_CHECK"]="0"; env["SUSPECT_NATIVE_LOG"]="info";
             if(File.Exists(dir+"AizenVI.controller"))env["SUSPECT_NATIVE_MNK"]="0";
             env["SUSPECT_NATIVE_NO_PADS"]="0";
-#if LOCAL_DESKTOP
-            env["SUSPECT_NATIVE_DLSS_PATH"]=Path.Combine(dir,"dlss");
-            env["SUSPECT_NATIVE_STREAMLINE_DIR"]=Path.Combine(dir,"streamline");
-            string xess=Path.Combine(dir,"xess");
-#else
-            string xess=Path.Combine(Extras.Home,"xess");
-#endif
+            if(RuntimeHome.Desktop){
+                env["SUSPECT_NATIVE_DLSS_PATH"]=Path.Combine(dir,"dlss");
+                env["SUSPECT_NATIVE_STREAMLINE_DIR"]=Path.Combine(dir,"streamline");
+            }
+            string xess=Path.Combine(RuntimeHome.Desktop?dir:Extras.Home,"xess");
             if(Directory.Exists(xess))env["SUSPECT_NATIVE_XESS_PATH"]=xess;
             if(File.Exists(dir+"AizenVI.controller") && !GameSettings.Configured(Path.Combine(Extras.Home,@"data\7952987A\settings.ini"),"frame_generator") && String.IsNullOrEmpty(env["SUSPECT_NATIVE_FRAME_GENERATOR"]) && File.Exists(dir+@"xess\libxess_fg.dll") && File.Exists(dir+@"xess\libxell.dll"))env["SUSPECT_NATIVE_FRAME_GENERATOR"]="xess";
             if(File.Exists(dir+"AizenVI.controller") && !GameSettings.Configured(Path.Combine(Extras.Home,@"data\7952987A\menu_style.ini"),"rrb") && String.IsNullOrEmpty(env["SUSPECT_NATIVE_RRB"]))env["SUSPECT_NATIVE_RRB"]="0";
@@ -314,12 +358,19 @@ class Play {
             using(var process=new Process{StartInfo=info}){
                 process.OutputDataReceived+=delegate(object sender,DataReceivedEventArgs e){
                     status.Read(e.Data);
+                    if(e.Data=="aizen starting"){startingGame=true;Mark("Engine starting");}
 
                 };
                 process.ErrorDataReceived+=delegate(object sender,DataReceivedEventArgs e){
                     if(!String.IsNullOrWhiteSpace(e.Data))lock(status)status.Error=e.Data;
                 };
+                startupClock.Restart();
                 process.Start();process.BeginOutputReadLine();process.BeginErrorReadLine();
+                Mark("Launch requested");
+                var warmer=new System.Threading.Thread(()=>WarmStartup(dir,status)){
+                    IsBackground=true,Name="Aizen startup reads",Priority=System.Threading.ThreadPriority.BelowNormal
+                };
+                warmer.Start();
                 var iconThread=new System.Threading.Thread(()=>{try{MatchIcon(dir,launch);}catch(Exception){}});
                 iconThread.IsBackground=true;iconThread.Start();
 
@@ -334,7 +385,7 @@ class Play {
             }
         } catch(Exception e){
             Environment.ExitCode=3;
-            if(Array.IndexOf(args,"--check")<0 && Array.IndexOf(args,"--preview-setup")<0)
+            if(Array.IndexOf(args,"--install-update")<0 && Array.IndexOf(args,"--check")<0 && Array.IndexOf(args,"--update-probe")<0 && Array.IndexOf(args,"--preview-setup")<0)
                 MessageBox.Show(e.Message,"AizenVI",MessageBoxButtons.OK,MessageBoxIcon.Error);
         }
     }

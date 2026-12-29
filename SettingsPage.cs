@@ -10,7 +10,7 @@ sealed partial class Dashboard {
     string category="Display";
     int offset;
     const int Rows=6;
-    string testRoot;
+    string testRoot=null;
     bool localProfile;
     void InstallEditor(){
         query.Font=new Font("Segoe UI",Math.Max(11,15*Width/1152),GraphicsUnit.Pixel);
