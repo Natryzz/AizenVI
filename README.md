@@ -1,6 +1,6 @@
 # AizenVI
 
-## [💬 Join the AizenVI Discord](https://discord.gg/9kMYePX72f)
+## [💬 Join the AizenVI Discord](https://discord.gg/RfKwFhzawg)
 
 Get help, share screenshots and performance results, or send feedback in English or French.
 
