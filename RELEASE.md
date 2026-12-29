@@ -1,19 +1,19 @@
-[**Download AizenVI 1.0.1 for Windows x64**](https://github.com/Natryzz/AizenVI/releases/download/v1.0.1/AizenVI-1.0.1-win-x64.exe) · [**Join Discord**](https://discord.gg/XrKPNMmcdT)
+## AizenVI 1.0.2
 
-### Upgrading from 1.0.0
+[**Download for Windows x64**](https://github.com/Natryzz/AizenVI/releases/download/v1.0.2/AizenVI-1.0.2-win-x64.exe) ? [**Join Discord**](https://discord.gg/XrKPNMmcdT)
 
-Open the new EXE once and use it for future launches. The 1.0.0 updater can download this release, but you still need to open it yourself. Keep the old installation in place until migration finishes.
+![AizenVI Play screen](https://raw.githubusercontent.com/Natryzz/AizenVI/v1.0.2/docs/dashboard.png)
 
-### What changed
+### What's new
 
-- **Shared shader and pipeline cache.** The first launch copies the old cache into `%LOCALAPPDATA%\AizenVI\shared`. Allow enough free space for a second copy. The original stays in place. Saves and settings remain under `%APPDATA%\app.aizeniv.build`.
-- **Compatibility checks.** The engine validates the game build, shader format, graphics card, driver and runtime. Moving the cache can trigger a one-time pipeline check. Incompatible or damaged data may be rebuilt, and new scenes can still need compilation.
-- **Startup.** The launcher reads frequently used files during game checks and detects the game window sooner.
-- **Automatic installation after approval.** Starting with 1.0.1, choose **Update** to download, verify, install and open a newer stable release. Choose **Skip** to continue on the current version. Keep using the same shortcut.
-- **Rollback.** After an automatic install, hold **Ctrl + Shift** when opening AizenVI, or run it with `--rollback`, to restore the previous launcher. This does not restore earlier saves or settings.
+- The redesigned Play screen brings console profiles, graphics presets and startup options together. Use the arrows to change them. Hold **Ctrl** while opening AizenVI to show the dashboard once if you use direct launch.
+- **F10** opens a compact settings panel with updated mouse handling. **F9** cycles through the performance displays and off. With frame generation active, white shows the base frame rate and pink shows the output rate.
+- The engine includes 103,793 known pipeline descriptions for preparation before play. New scenes, settings or drivers may still require compilation during gameplay.
 
-### Requirements
+### Updating
 
-Windows x64, .NET Framework 4.8, compatible DirectX 12 graphics and your own game files. NVIDIA is the primary target. AMD support is experimental. Intel graphics are unsupported.
+On v1.0.1, choose **Update** when prompted or download the EXE above. Keep your existing saves and caches in place. After an automatic update, hold **Ctrl + Shift** at startup to roll back the launcher if needed.
 
-This release is unsigned. Check the EXE against **SHA256SUMS.txt**. **AizenVI-1.0.1-source.zip** includes the launcher and matching engine sources, build instructions and licenses.
+Windows x64, .NET Framework 4.8, compatible DirectX 12 graphics and your own game files are required. NVIDIA is the primary target. AMD support is experimental. Intel graphics are unsupported.
+
+The executable is unsigned. Verify it against **SHA256SUMS.txt**. **AizenVI-1.0.2-source.zip** contains the launcher, engine source, pipeline catalog, build instructions and licenses. No game files are included.

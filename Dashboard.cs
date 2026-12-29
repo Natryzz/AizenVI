@@ -105,7 +105,7 @@ sealed partial class Dashboard:Form {
     }
     public bool Changed {get;private set;}
     public Dashboard(Profile p,string folder,string path,bool demo){
-        profile=p;dir=folder;config=path;preview=demo;always=!preview&&File.Exists(Preference);
+        profile=p;ready=!demo&&Profile.Find(p.Folder)!="";dir=folder;config=path;preview=demo;always=!preview&&File.Exists(Preference);
         Text=demo?"AizenVI  /  Dashboard preview":"AizenVI";
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.CenterScreen;
@@ -117,7 +117,7 @@ sealed partial class Dashboard:Form {
         hoverTimer.Tick+=HoverFrame;InstallEditor();using(var shape=PaintKit.Shape(0,0,Width,Height,19))Region=new Region(shape);
     }
     protected override void Dispose(bool disposing){if(disposing){hoverTimer.Dispose();FinishFade();fadeTimer.Dispose();scene.Dispose();skyline.Dispose();}base.Dispose(disposing);}
-    void Go(int i){if(page==5&&i!=5&&!DiscardChanges())return;if(i!=page)BeginFade();query.Visible=i==5&&query.Text.Length>0;page=i;hot=focus=down=-1;message="";Invalidate();}
+    void Go(int i){if(page==5&&i!=5&&!DiscardChanges())return;if(i!=page)BeginFade(i==0||page==0?0:88);query.Visible=i==5&&query.Text.Length>0;page=i;hot=focus=down=-1;message="";Invalidate();}
     void Tell(string s){message=s;Invalidate();}
     void Play(){
         if(preview){if(Visible){Hide();try{using(var splash=new Startup(null))splash.ShowDialog();}finally{Show();Activate();}}Tell("Preview only   /   Your game and settings are unchanged.");return;}
@@ -141,7 +141,7 @@ sealed partial class Dashboard:Form {
             string found=Profile.Find(d.SelectedPath);
             if(found==""){Tell("Game files not found. Try the folder containing common.rpf.");return;}
             if(!preview){var next=new Profile{Folder=found,Tier=profile.Tier,ConsoleModel=profile.ConsoleModel};next.Save(config);}
-            profile.Folder=found;Tell(preview?"Folder verified for this preview.":"Game folder updated.");
+            profile.Folder=found;ready=true;Tell(preview?"Folder verified for this preview.":"Game folder updated.");
         }
     }
     string model;
@@ -221,7 +221,7 @@ sealed partial class Dashboard:Form {
     }
     bool Zone(Graphics g,int x,int y,int w,int h,Action action){
         int i=zones.Count;zones.Add(new Rectangle(x,y,w,h));actions.Add(action);
-        if(i==focus)Box(g,x-3,y-3,w+6,h+6,14,Color.Transparent,Muted);
+        if(i==focus&&page!=0)Box(g,x-3,y-3,w+6,h+6,14,Color.Transparent,Muted);
         return hot==i;
     }
     static void Glyph(Graphics g,string s,int x,int y,int size,Color color){
@@ -456,57 +456,101 @@ sealed partial class Dashboard:Form {
             }
         }
     }
+    bool ready;
+    static readonly string buildVersion=typeof(Dashboard).Assembly.GetName().Version.ToString(3);
+    static void Caps(Graphics g,string text,int x,int y,int width,int height,int size,Color ink,bool slant=false,bool center=false){
+        var state=g.Save();
+        g.TranslateTransform(x+(slant?4:0),y);
+        if(slant)using(var shear=new Matrix(1,0,-.14f,1,0,0))g.MultiplyTransform(shear);
+        using(var font=new Font("Bahnschrift Condensed",size,FontStyle.Bold,GraphicsUnit.Pixel))
+        using(var brush=new SolidBrush(ink))
+        using(var fmt=new StringFormat(StringFormat.GenericTypographic){LineAlignment=StringAlignment.Center,Alignment=center?StringAlignment.Center:StringAlignment.Near,FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter})
+            g.DrawString(text.ToUpperInvariant(),font,brush,new RectangleF(0,0,width,height),fmt);
+        g.Restore(state);
+    }
+    static void Plate(Graphics g,int x,int y,int w,int h,Color fill,Color edge){
+        int cut=h/6;
+        var pts=new[]{new Point(x+cut,y),new Point(x+w,y),new Point(x+w-cut,y+h),new Point(x,y+h)};
+        using(var b=new SolidBrush(fill))g.FillPolygon(b,pts);
+        using(var p=new Pen(edge,1.15f))g.DrawPolygon(p,pts);
+    }
+    void MenuTab(Graphics g,int x,int w,string title,Action action,bool active=false){
+        bool over=Zone(g,x,10,w,47,action)||focus==zones.Count-1;
+        if(active&&focus==0)Plate(g,x-3,14,w+6,39,Color.Transparent,Night);
+        if(active||over)Plate(g,x,17,w,33,active?Night:Color.FromArgb(52,Night),Color.Transparent);
+        Caps(g,title,x,19,w,33,active?24:22,active?Paper:Night,active,true);
+    }
+    void SmallControl(Graphics g,int x,string symbol,Action action){
+        bool over=Zone(g,x,10,43,46,action)||focus==zones.Count-1;
+        if(over)Plate(g,x,15,43,36,Color.FromArgb(48,Night),Color.Transparent);
+        Glyph(g,symbol,x+13,25,17,Night);
+    }
+    void Cycle(int id,int direction){
+        if(id==2){Toggle();return;}
+        tier=profile.Tier;model=profile.ConsoleModel;
+        if(id==0)model=model=="series-s"?"series-x":"series-s";
+        else tier=(tier+direction+3)%3;
+        Apply();
+    }
     void Card(Graphics g,int id,string title,string value,Action choose){
-        int x=106+348*id;
+        int x=49+355*id;
         float t=motion[id+2];
-        Zone(g,x,562,332,106,choose);
-        var state=g.Save();g.TranslateTransform(x,562-2*t);
-        Box(g,0,0,332,106,19,White,BlendInk(Line,Muted,t));
-        Box(g,20,29,48,48,14,BlendInk(Raised,Night,t),Color.Transparent);
-        var icon=g.Save();g.TranslateTransform(30,39);
-        ShortcutIcon(g,id,BlendInk(Night,Paper,t));g.Restore(icon);
-        Label(g,title,81,26,15,Muted);
-        Label(g,value,80,47,21,Night,true);
-        using(var stroke=new Pen(BlendInk(Muted,Night,t),1.6f){StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round}){
-            float a=300+3*t;
-            g.DrawLines(stroke,new[]{new PointF(a,48),new PointF(a+5,53),new PointF(a,58)});
+        Zone(g,x,548,252,73,choose);
+        var state=g.Save();g.TranslateTransform(x,548-2*t);
+        bool selected=focus==id+8||hot==id+8;
+        Plate(g,0,0,349,73,Color.FromArgb(dark?200:232,Paper),Color.FromArgb(selected?250:115,Night));
+        var icon=g.Save();g.TranslateTransform(33,20);g.ScaleTransform(1.22f,1.22f);
+        ShortcutIcon(g,id,Night);g.Restore(icon);
+        Caps(g,title,95,11,157,23,15,Muted);
+        Caps(g,value,93,32,160,33,25,Night,true);
+        for(int side=0;side<2;side++){
+            int z=11+2*id+side, cx=270+side*31;
+            bool hit=hot==z||focus==z;
+            if(hit)Plate(g,cx-14,20,29,33,Night,Color.Transparent);
+            int dir=side==0?-1:1;
+            using(var pen=new Pen(hit?Paper:Night,2))g.DrawLines(pen,new[]{new Point(cx-dir*2,31),new Point(cx+dir*3,36),new Point(cx-dir*2,41)});
         }
         g.Restore(state);
     }
     void Home(Graphics g){
-        using(var mask=PaintKit.Shape(106,16,1028,530,23))
-        using(var hero=new TextureBrush(scene,WrapMode.Clamp)){
-            hero.TranslateTransform(31,-62);
-            g.FillPath(hero,mask);
-        }
-        Label(g,"A I Z E N   V I",158,65,16,Color.White,true);
-        if(preview){Box(g,284,65,74,23,11,Color.FromArgb(36,Color.White),Color.Transparent);Center(g,"PREVIEW",284,65,74,23,11,Color.White);}
-        var state=g.Save();g.TranslateTransform(173,149);
-        using(var shear=new Matrix(1,0,-.085f,1,0,0))g.MultiplyTransform(shear);
-        Word(g,"GRAND",0,0,181,53,false);
-        Word(g,"THEFT",0,58,181,53,false);
-        Word(g,"AUTO",0,116,181,53,false);
-        Word(g,"V",197,2,105,165,true);Word(g,"I",313,2,42,165,true);
-        g.Restore(state);
-        Zone(g,158,390,233,66,Play);
-        Zone(g,406,390,66,66,SettingsPage);
-        float t=motion[0];
-        int cy=390-(int)(t*2)+(down==6?3:0);
-        using(var p=PaintKit.Shape(158,cy,233,66,33))
-        using(var b=new LinearGradientBrush(new Rectangle(158,cy-1,234,69),Color.White,BlendInk(Color.FromArgb(224,224,227),Color.White,t),90f))g.FillPath(b,p);
-        Center(g,"Play game",163,cy-1,159,66,20,PaintKit.Paper);
-        int cx=332+(int)(t*3);
-        g.FillEllipse(Brushes.Black,cx,cy+9,48,48);
-        g.FillPolygon(Brushes.White,new[]{new Point(cx+19,cy+23),new Point(cx+19,cy+43),new Point(cx+34,cy+33)});
-        var button=BlendInk(Color.FromArgb(33,33,35),Color.White,motion[1]);
-        Box(g,406,390,66,66,33,button,Color.FromArgb(109,Color.White));
-        state=g.Save();g.TranslateTransform(395,0);
-        RailMark(g,5,423,BlendInk(Color.White,Color.Black,motion[1]),button);
-        g.Restore(state);
-        if(message!="")Label(g,message,158,481,14,Color.White,true);
+        g.DrawImage(scene,new Rectangle(0,0,1152,686));
+        PaintKit.Rect(g,Color.FromArgb(dark?164:232,Paper),0,0,1152,67);
+        PaintKit.Rect(g,Color.FromArgb(135,Night),0,66,1152,1);
+        Logo(g,31,15,.83f,dark?Brushes.White:Brushes.Black);
+        Label(g,"A I Z E N   V I",87,13,15,Night,true);
+        Label(g,"L A U N C H E R",88,36,11,Night);
+        MenuTab(g,233,98,"Play",()=>Go(0),true);
+        MenuTab(g,349,118,"Settings",SettingsPage);
+        MenuTab(g,485,90,"Files",()=>Go(2));
+        MenuTab(g,592,93,"Tools",()=>Go(3));
+        MenuTab(g,704,111,"Startup",()=>Go(4));
+        MenuTab(g,839,106,"Discord",()=>Process.Start(new ProcessStartInfo("https://discord.gg/XrKPNMmcdT"){UseShellExecute=true}));
+        Zone(g,105,456,285,58,Play);
+        if(focus==6)Plate(g,101,452,293,66,Color.Transparent,Color.White);
+        Zone(g,397,456,64,58,SettingsPage);
+        int cy=456-(int)(motion[0]*3)+(down==6?3:0);
+        Plate(g,105,cy,285,58,BlendInk(Color.White,Color.FromArgb(216,216,220),motion[0]),Color.White);
+        g.FillPolygon(Brushes.Black,new[]{new Point(163,cy+16),new Point(163,cy+42),new Point(185,cy+29)});
+        Caps(g,"Play game",203,cy+4,175,58,34,Color.Black,true);
+        Plate(g,397,456,64,58,Color.FromArgb(focus==7?255:135+(int)(115*motion[1]),0,0,0),Color.White);
+        if(focus==7)Plate(g,393,452,72,66,Color.Transparent,Color.White);
+        Glyph(g,"\uE713",416,472,26,Color.White);
         Card(g,0,"Console profile",profile.Model,GraphicsPage);
         Card(g,1,"Graphics preset",Profile.Names[profile.Tier],GraphicsPage);
         Card(g,2,"On startup",always?"Dashboard":"Direct launch",()=>Go(4));
+        for(int i=0;i<3;i++)for(int side=0;side<2;side++){
+            int id=i,dir=side==0?-1:1;
+            Zone(g,304+355*i+31*side,558,31,53,()=>Cycle(id,dir));
+        }
+        PaintKit.Rect(g,Paper,0,646,1152,40);
+        PaintKit.Rect(g,Color.FromArgb(140,Night),34,645,1084,1);
+        Glyph(g,ready?"\uE930":"\uE946",36,656,19,Night);
+        Caps(g,message!=""?message:preview?"GTA VI  /  Preview":ready?"GTA VI  -  Ready to play":"GTA VI  -  Select game folder",70,646,820,39,15,Night);
+        Caps(g,"Aizen VI   /   v"+buildVersion,958,646,122,39,15,Muted,false,true);
+        Logo(g,1092,655,.49f,dark?Brushes.White:Brushes.Black);
+        SmallControl(g,977,dark?"\uE706":"\uE708",ToggleTheme);
+        SmallControl(g,1052,"\uE921",()=>WindowState=FormWindowState.Minimized);
+        SmallControl(g,1096,"\uE8BB",Close);
     }
     void Tile(Graphics g,int x,int y,int w,int h,string icon,string title,string sub,Action action,bool selected=false,bool choice=false){
         bool over=Zone(g,x,y,w,h,action);
@@ -566,8 +610,8 @@ sealed partial class Dashboard:Form {
     protected override void OnPaint(PaintEventArgs e){
         zones.Clear();actions.Clear();tracks.Clear();scrollZone=-1;var g=e.Graphics;g.Clear(Paper);g.ScaleTransform(Width/1152f,Height/686f);
         g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        AnimateHome();Navigation(g);
-        if(page==0)Home(g);else if(page==5)DrawEditor(g);else Panel(g);
+        AnimateHome();if(page==0){Home(g);FadeContent(g);return;}Navigation(g);
+        if(page==5)DrawEditor(g);else Panel(g);
         FadeContent(g);ThemeButton(g);
         GlyphButton(g,1039,29,"\uE921",()=>WindowState=FormWindowState.Minimized);
         GlyphButton(g,1084,29,"\uE8BB",Close);
@@ -578,11 +622,11 @@ sealed partial class Dashboard:Form {
             Action paint=()=>DrawToBitmap(img,ClientRectangle);
             Action<int> click=i=>{Do(i);paint();};
             Action<bool> check=ok=>{if(!ok)throw new Exception("Dashboard self-test failed");};
-            paint();CapturePage(88);paint();CapturePage(336);paint();check(previousPage!=null);FinishFade();paint();img.Save("Home.png");check(Hit(new Point(240*Width/1152,415*Height/686))==6);click(10);check(page==4);click(8);click(9);check(page==1);click(12);click(6);check(message.StartsWith("Preview"));
+            paint();CapturePage(88);paint();CapturePage(336);paint();check(previousPage!=null);FinishFade();paint();img.Save("Home.png");check(Hit(new Point(240*Width/1152,485*Height/686))==6);click(10);check(page==4);click(8);click(11);check(profile.ConsoleModel=="series-x");click(12);click(14);click(13);click(16);check(always);click(15);check(!always);click(9);check(page==1);click(12);click(6);check(message.StartsWith("Preview"));
             testRoot=Path.Combine(Path.GetTempPath(),"AizenVI-check-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(testRoot);
             string path=Path.Combine(testRoot,"settings.ini");
-            string local=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),@"Suspect-XeSS-Test\engine\home\data\7952987A\settings.ini");
+            string local=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),@"AizenVI\engine\home\data\7952987A\settings.ini");
             if(File.Exists(local))File.Copy(local,path);
             File.AppendAllText(path,"\r\n; keep this\r\n[custom]\r\nuntouched = 5 ; note\r\n");
             click(1);check(page==5&&editor.Options.Count==283);img.Save("Settings.png");
@@ -622,7 +666,7 @@ sealed partial class Dashboard:Form {
                 string prefix=black?"Dark":"Light";
                 foreach(int tab in new[]{0,1,2,3,4,5}){
                     if(tab==1)GraphicsPage();else Go(tab);
-                    paint();check(img.GetPixel(25,12).ToArgb()==Side.ToArgb());
+                    paint();if(tab!=0)check(img.GetPixel(25,12).ToArgb()==Side.ToArgb());
                     img.Save(prefix+tab+".png");
                 }
             }

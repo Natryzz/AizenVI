@@ -187,7 +187,7 @@ static class Extras {
         try{
             var task=Task.Run(delegate{
                 var req=(HttpWebRequest)WebRequest.Create("https://api.github.com/repos/Natryzz/AizenVI/releases/latest");
-                req.UserAgent="AizenVI/1.0.1";req.Timeout=2500;req.ReadWriteTimeout=2500;
+                req.UserAgent="AizenVI/1.0.2";req.Timeout=2500;req.ReadWriteTimeout=2500;
                 using(var res=req.GetResponse())using(var sr=new StreamReader(res.GetResponseStream()))return sr.ReadToEnd();
             });
             if(!task.Wait(2800))return false;

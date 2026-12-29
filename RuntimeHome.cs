@@ -8,7 +8,7 @@ using System.Windows.Forms;
 static class RuntimeHome {
     internal static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AizenVI");
     internal static bool Desktop;
-    internal static readonly string Local=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"Suspect-XeSS-Test","engine");
+    internal static readonly string Local=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"AizenVI","engine");
     internal static string Shared {get{return Desktop?Local:Path.Combine(Root,"shared");}}
     internal static string Cache(string runtime){return Path.Combine(runtime,@"home\cache-next");}
     internal static void RequireIdle(){

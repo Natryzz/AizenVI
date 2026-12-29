@@ -4,7 +4,7 @@ AizenVI is an independent, open-source launcher for Grand Theft Auto VI (GTA VI)
 
 **[Download AizenVI for Windows](https://github.com/Natryzz/AizenVI/releases/latest)** · **[Join Discord](https://discord.gg/XrKPNMmcdT)** · [Project website](https://natryzz.github.io/AizenVI/) · [Compare presets](#presets)
 
-![AizenVI dashboard preview with Series X, Quality and Direct launch selected](docs/dashboard.png)
+![AizenVI dashboard preview with Series S, Balanced and Direct launch selected](docs/dashboard.png)
 
 ## What you can do with AizenVI
 

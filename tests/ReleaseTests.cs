@@ -47,21 +47,21 @@ class ReleaseTests {
         Check(File.ReadAllText(Path.Combine(shared,list))=="new","repeat launch keeps newer cache");
         string clean=Path.Combine(root,"clean");RuntimeHome.Migrate(clean);
         Check(Directory.Exists(Path.Combine(clean,"shared")),"fresh installation");
-        string json="{\"tag_name\":\"v1.0.2\",\"draft\":false,\"prerelease\":false}";
-        Check(Extras.Newer(json)=="v1.0.2"&&Extras.Newer(json.Replace("1.0.2","1.0.1"))==null&&Extras.Newer(json.Replace("false","true"))==null,"stable newer releases only");
+        string json="{\"tag_name\":\"v1.0.3\",\"draft\":false,\"prerelease\":false}";
+        Check(Extras.Newer(json)=="v1.0.3"&&Extras.Newer(json.Replace("1.0.3","1.0.2"))==null&&Extras.Newer(json.Replace("false","true"))==null,"stable newer releases only");
         Updates.Store=Path.Combine(root,"updates");
         string hash=Extras.Hash(candidate);
-        failed=false;try{Updates.Stage(candidate,"1.0.2",new string('0',64));}catch(InvalidDataException){failed=true;}
+        failed=false;try{Updates.Stage(candidate,"1.0.3",new string('0',64));}catch(InvalidDataException){failed=true;}
         Check(failed&&!Directory.Exists(Updates.Store),"bad digest rejected before activation");
-        failed=false;try{Updates.Stage(candidate,"1.0.3",hash);}catch(InvalidDataException){failed=true;}
+        failed=false;try{Updates.Stage(candidate,"1.0.4",hash);}catch(InvalidDataException){failed=true;}
         Check(failed,"wrong file version rejected");
         string oldExe=Application.ExecutablePath;
-        string oldEntry=Updates.Stage(oldExe,"1.0.1",Extras.Hash(oldExe));
-        string next=Updates.Stage(candidate,"1.0.2",hash);
+        string oldEntry=Updates.Stage(oldExe,"1.0.2",Extras.Hash(oldExe));
+        string next=Updates.Stage(candidate,"1.0.3",hash);
         Updates.Commit(oldEntry,"");
         string temp=Path.Combine(root,"download.partial");File.Copy(candidate,temp);
         Environment.SetEnvironmentVariable("AIZEN_TEST_ROOT",root);
-        Updates.Install(temp,"v1.0.2",hash).GetAwaiter().GetResult();
+        Updates.Install(temp,"v1.0.3",hash).GetAwaiter().GetResult();
         Check(Updates.Read().SequenceEqual(new[]{next,oldEntry})&&File.Exists(Path.Combine(root,"installed"))&&File.Exists(Path.Combine(root,"resumed")),"automatic install, startup and backup");
         Check(Updates.Flags(new[]{"--dashboard"},true)=="--forwarded --dashboard","forwarding preserves dashboard and future update checks");
         Check(Updates.Restore()==oldEntry&&Updates.Read()[0]==oldEntry,"previous version restored");
@@ -69,10 +69,10 @@ class ReleaseTests {
         File.AppendAllText(Updates.Managed(next),"modified");
         failed=false;try{Updates.Commit(next,oldEntry);}catch(InvalidDataException){failed=true;}
         Check(failed&&Updates.Restore()==oldEntry,"modified candidate rejected and rollback still works");
-        Updates.Stage(candidate,"1.0.2",hash);
+        Updates.Stage(candidate,"1.0.3",hash);
         Check(Extras.Hash(Updates.Managed(next))==hash,"fresh verified download repairs corrupted staging");
         Put(Path.Combine(root,"fail-probe"),"1");failed=false;
-        try{Updates.Install(temp,"v1.0.2",hash).GetAwaiter().GetResult();}catch(IOException){failed=true;}
+        try{Updates.Install(temp,"v1.0.3",hash).GetAwaiter().GetResult();}catch(IOException){failed=true;}
         Check(failed&&Updates.Read()[0]==oldEntry,"failed extraction preserves active version");
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Diagnostics;
 using System.Windows.Forms;
@@ -188,7 +188,7 @@ class Play {
         if(!Directory.Exists(logs))return;
         var files=Directory.GetFiles(logs,"suspect-native-play-*-native.log");
         Array.Sort(files,StringComparer.Ordinal);
-        var text=new System.Text.StringBuilder("AIZENVI 1.0.1   /   PERFORMANCE\r\n\r\nEstimated gameplay from the first full interval after 4000 MiB GPU use. Partial intervals at mode switches excluded.\r\nMenu time may be included. Compare similar routes.\r\n");
+        var text=new System.Text.StringBuilder("AIZENVI 1.0.2   /   PERFORMANCE\r\n\r\nEstimated gameplay from the first full interval after 4000 MiB GPU use. Partial intervals at mode switches excluded.\r\nMenu time may be included. Compare similar routes.\r\n");
         for(int i=files.Length-1;i>=Math.Max(0,files.Length-3);--i){
             string off=MeasureMode(files[i],false),on=MeasureMode(files[i],true);
             text.AppendLine().AppendLine(Path.GetFileName(files[i]));
@@ -380,7 +380,9 @@ class Play {
                 }
                 if(!cancelled&&!ready&&!process.HasExited&&(!setup||status.Started))
                     using(var splash=new Startup(process,status))splash.ShowDialog();
-                process.WaitForExit();iconThread.Join(1500);Update(dir);
+                process.WaitForExit();
+                Mark("Host pid="+process.Id+" exit="+process.ExitCode+" (0x"+process.ExitCode.ToString("X8")+") cancelled="+cancelled);
+                iconThread.Join(1500);Update(dir);
                 if(!cancelled&&process.ExitCode!=0)throw new Exception("Aizen exited with code "+process.ExitCode+".\n"+status.Error+"\nLogs are in "+Path.Combine(Extras.Home,"logs"));
             }
         } catch(Exception e){

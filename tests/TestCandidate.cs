@@ -1,8 +1,8 @@
 using System;
 using System.IO;
 using System.Reflection;
-[assembly: AssemblyVersion("1.0.2.0")]
-[assembly: AssemblyInformationalVersion("1.0.2")]
+[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyInformationalVersion("1.0.3")]
 class TestCandidate {
     static int Main(string[] args){
         string root=Environment.GetEnvironmentVariable("AIZEN_TEST_ROOT");

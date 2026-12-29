@@ -24,7 +24,7 @@ sealed partial class Dashboard {
             localProfile=false;
             string root=Path.Combine(Extras.Home,@"data\7952987A");
             if(preview&&testRoot==null&&!File.Exists(Path.Combine(root,"settings.ini"))){
-                var local=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),@"Suspect-XeSS-Test\engine\home\data\7952987A");
+                var local=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),@"AizenVI\engine\home\data\7952987A");
                 if(File.Exists(Path.Combine(local,"settings.ini"))){root=local;localProfile=true;}
             }
             editor=new GameSettings(testRoot??root);
