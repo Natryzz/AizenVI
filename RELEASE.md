@@ -1,3 +1,10 @@
+## [💬 Join the AizenVI Discord](https://discord.gg/9kMYePX72f)
+
+Get help, share screenshots and performance results, or send feedback in English or French.
+
+> [!IMPORTANT]
+> **NVIDIA GPUs only.** AizenVI 1.0.0 supports Windows x64 with a DirectX 12–capable NVIDIA GPU. AMD and Intel graphics cards are unsupported.
+
 AizenVI 1.0.0 is the first public Windows x64 build. Download **AizenVI-1.0.0-win-x64.exe** below. You need your own compatible game files.
 
 ### What’s included
@@ -16,7 +23,7 @@ Run the executable, select your game folder, choose your profile, then click **P
 
 ### Before you install
 
-This build is unsigned. Verify the download against **SHA256SUMS.txt**. Windows x64, .NET Framework 4.8, a compatible DirectX 12 GPU and suitable drivers are required. Optional GPU vendor runtimes are separate. The optional fixed-save benchmark is disabled because its sample save is excluded. Newly encountered pipelines can still compile during gameplay. Hardware compatibility and in-game performance have not been benchmarked for this release.
+This build is unsigned. Verify the download against **SHA256SUMS.txt**. Windows x64, .NET Framework 4.8, a DirectX 12–capable NVIDIA GPU and suitable drivers are required. Optional GPU vendor runtimes are separate. The optional fixed-save benchmark is disabled because its sample save is excluded. Newly encountered pipelines can still compile during gameplay. Hardware compatibility and in-game performance have not been benchmarked for this release.
 
 ### Source
 

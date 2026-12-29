@@ -1,5 +1,12 @@
 # AizenVI
 
+## [💬 Join the AizenVI Discord](https://discord.gg/9kMYePX72f)
+
+Get help, share screenshots and performance results, or send feedback in English or French.
+
+> [!IMPORTANT]
+> **NVIDIA GPUs only.** AizenVI 1.0.0 supports Windows x64 with a DirectX 12–capable NVIDIA GPU. AMD and Intel graphics cards are unsupported.
+
 A Windows x64 launcher for VI Native engine. Choose a console profile and a graphics preset, prepare known shaders and pipelines, then launch from the same executable next time.
 
 [Download AizenVI 1.0.0 for Windows x64](https://github.com/Natryzz/AizenVI/releases/download/v1.0.0/AizenVI-1.0.0-win-x64.exe) · [Release files and checksums](https://github.com/Natryzz/AizenVI/releases/tag/v1.0.0)
@@ -8,7 +15,7 @@ A Windows x64 launcher for VI Native engine. Choose a console profile and a grap
 
 ## Before you start
 
-You need 64-bit Windows, .NET Framework 4.8, a DirectX 12 capable graphics card with a compatible driver, and your own compatible game files. The download contains no game installation, saves or prebuilt game caches. The executable is unsigned. Check its SHA-256 against the published checksums. Keep Windows security protections enabled.
+You need 64-bit Windows, .NET Framework 4.8, a DirectX 12–capable NVIDIA graphics card with a compatible driver, and your own compatible game files. The download contains no game installation, saves or prebuilt game caches. The executable is unsigned. Check its SHA-256 against the published checksums. Keep Windows security protections enabled.
 
 ## First launch
 
@@ -38,7 +45,7 @@ Choose **Import saves** and select a compatible `saves` folder or its parent. Cl
 
 ## Runtimes and updates
 
-**Runtimes** opens the Microsoft Visual C++ x64 installer download or installs optional NVIDIA DLSS, AMD FSR or Intel XeSS components. Choose only features supported by your hardware. Direct3D Agility and SDL3 are bundled. Internet access is required to download optional components.
+**Runtimes** opens the Microsoft Visual C++ x64 installer download or installs optional NVIDIA DLSS, AMD FSR or Intel XeSS components. FSR and XeSS are optional features on compatible NVIDIA hardware. Direct3D Agility and SDL3 are bundled. Internet access is required to download optional components.
 
 On startup the launcher checks GitHub for a newer stable release. **Skip** continues this launch. **Update** lets you save a new executable and checks it against GitHub’s SHA-256 digest. Open the downloaded file to switch versions. If a matching digest is unavailable, the launcher opens the official release page instead. An offline or unsuccessful check does not block launch.
 
