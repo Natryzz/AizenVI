@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -287,7 +287,7 @@ sealed class Setup:Form{
         Invalidate();
     }
     void LayoutPage(int n){
-        go.Visible=true;page=n;warning="";
+        dashboardChoice.Visible=n==3;go.Visible=true;page=n;warning="";
         path.Visible=pick.Visible=n==1;
         back.Visible=n>0;import.Visible=runtimes.Visible=n==0;
         u.Visible=s.Visible=n>=2;x.Visible=n==3;
@@ -356,6 +356,8 @@ sealed class Setup:Form{
             verified=found!="";Invalidate();
         };
     }
+    readonly CheckBox dashboardChoice=new CheckBox();
+    public bool ShowDashboard {get{return dashboardChoice.Checked;}}
     bool verified;
     void Advance(){
         if(frame!=null)return;
@@ -394,6 +396,12 @@ sealed class Setup:Form{
             Add(import,"Import saves",0,40,428,153,52);Add(runtimes,"Runtimes",0,202,428,132,52);
             import.Click+=delegate{Extras.ImportDialog(this);};runtimes.Click+=delegate{Extras.Runtimes(this,dir);};
             Add(back,"\u2190    Back",0,40,428,122,52);
+            dashboardChoice.SetBounds(192,440+Offset,324,28);
+            dashboardChoice.Text="Show dashboard on future launches";
+            dashboardChoice.Checked=Dashboard.EnabledOnLaunch;
+            dashboardChoice.ForeColor=PaintKit.Paper;
+            dashboardChoice.Font=new Font("Segoe UI",14,FontStyle.Regular,GraphicsUnit.Pixel);
+            Controls.Add(dashboardChoice);
             Add(go,"Continue",1,535,428,225,52);Add(close,"Close",3,747,16,35,35);
             using(var circle=new GraphicsPath()){circle.AddEllipse(1,1,33,33);close.Region=new Region(circle);}
             back.Click+=delegate{if(page>0)Navigate(page-1);};

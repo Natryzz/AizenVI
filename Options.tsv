@@ -1,0 +1,283 @@
+﻿Display	picture	resolution	Resolution	5120x1440|3840x2400|3840x2160|3840x1600|3440x1440|2560x1600|2560x1440|2560x1080|1920x1200|1920x1080|1680x1050|1664x936|1280x800|1280x720
+Display	picture	display_mode	Window mode	borderless|windowed
+Display	picture	hdr	HDR10	off|on
+Display	picture	color_temperature	Color temperature	-100%|-80%|-60%|-50%|-40%|-30%|-20%|-10%|0%|+10%|+20%|+30%|+40%|+50%|+60%|+80%|+100%
+Display	picture	exposure	Exposure (EV)	-2.0|-1.5|-1.0|-0.75|-0.5|-0.25|0.0|+0.25|+0.5|+0.75|+1.0|+1.5|+2.0
+Display	picture	gamma	Gamma	0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30
+Display	picture	aspect_ratio	Aspect ratio	16:9|16:10|21:9|32:9|4:3
+Display	picture	stretch	Stretch	off|on
+Display	picture	pause_bars	Black bars beside the pause menu	off|on
+Display	picture	cutscene_bars	Black bars in cutscenes	off|on
+Display	menu	hdr_paper_white	HDR Paper White	150|80|100|200|250|300|400|500
+Display	menu	hdr_max_nits	HDR Max Nits	auto|400|600|800|1000|1500|2000|4000
+Upscaling	picture	upscaler	Upscaler	off|dlss|fsr
+Upscaling	picture	upscaler_mode	Upscaler mode	native|ultra quality|quality|balanced|performance|ultra performance
+Upscaling	picture	upscaler_sharpening	Upscaler sharpening	off|0.1|0.2|0.3|0.4|0.5|0.6|0.7|0.8|0.9|1
+Upscaling	picture	upscaler_sharpener	DLSS sharpener	rcas|cas|nis
+Upscaling	picture	dlss_preset	DLSS model	k|j|m|l
+Upscaling	picture	fsr4_int8	FSR 4 INT8 model	off|on
+Upscaling	picture	neural_rendering	Neural Rendering (DLSS 5)	off|on
+Upscaling	picture	neural_rendering_scale	Neural Rendering resolution	100%|75%|50%
+Upscaling	picture	scaling_mode	Render scale (title's)	1/1|1/2|2/3|3/4|4/5|5/6|7/8|9/10|11/12|14/15|29/30
+Upscaling	picture	taa	Temporal anti-aliasing	0|1|2
+Upscaling	picture	supersampling	Supersampling	off|1.25|1.5|2
+Frames & latency	picture	frame_rate	Frame-rate cap	20|30|40|60|116|120|138|144|158|165|224|240|unlimited
+Frames & latency	picture	frame_generation	Frame generation	off|2x|3x|4x|5x|6x
+Frames & latency	picture	frame_generator	Frame generator	dlss|fsr|xess
+Frames & latency	picture	stay_under_screen	Stay under the screen's rate	off|on
+Frames & latency	picture	reflex	NVIDIA Reflex	off|on|boost
+Frames & latency	picture	frame_warp	NVIDIA Frame Warp	off|on
+Frames & latency	picture	frame_warp_reach	Frame Warp reach	1.0°|1.5°|1.9°|2.5°|3.0°|4.0°
+Frames & latency	picture	sync_interval	Sync interval	1|2|3|4
+Frames & latency	picture	pace	Frame pacing	off|auto|1|2|4
+Frames & latency	menu	fg_backend	Frame generation backend	auto|suspect|streamline
+Frames & latency	menu	tearing	Tearing	1|0
+Textures & world	picture	sharper_textures	Sharper textures	off|on
+Textures & world	picture	texture_detail	Texture detail	full|1 level down|2 levels down
+Textures & world	picture	mip_bias	Texture LOD bias	off|auto|auto-soft|-3|-2.75|-2.5|-2.25|-2|-1.75|-1.5|-1.25|-1|-0.75|-0.5|-0.25|0.25|0.5|0.75|1
+Textures & world	picture	weather	Weather	game|rain|varied
+Textures & world	picture	draw_distance	Draw distance	20%|30%|40%|50%|60%|70%|80%|90%|100%|125%|150%
+Textures & world	picture	crowd_density	Crowd density	0%|10%|25%|40%|50%|65%|75%|85%|100%|125%|150%
+Textures & world	picture	traffic_density	Traffic density	0%|10%|25%|40%|50%|65%|75%|85%|100%|125%|150%
+Textures & world	menu	stream_budget	Texture streaming budget	2000|2200|2500|3000|4000|5000|6000
+Textures & world	menu	card_budget	VRAM budget	4096|6144|8192|10240|12288|16384|20480
+Textures & world	menu	texture_no_wait	Texture No Wait	1|0
+Textures & world	menu	repainted_textures	Repainted textures	1|4
+Textures & world	menu	aniso	Anisotropic filtering	16|8|4|2|0
+Lighting & RT	picture	ray_reconstruction	Ray Reconstruction	off|on
+Lighting & RT	picture	rr_preset	Ray Reconstruction preset	d|e
+Lighting & RT	picture	rr_raw	Raw reflections (Beer RR)	off|on
+Lighting & RT	picture	ray_tracing	Ray tracing	hardware|software|off
+Lighting & RT	picture	hw_rt_host	RT build (hardware)	card
+Lighting & RT	picture	hw_rt_positions	RT hit triangles (HW)	on
+Lighting & RT	picture	hw_rt_compact	RT compaction (HW)	title
+Lighting & RT	picture	distant_rt_shadows	Distant RT shadows	off|on
+Lighting & RT	picture	shadow_lift	Gray shadow lift	off|10%|20%|30%|40%|50%|60%|70%|80%|90%|100%
+Lighting & RT	picture	water_light	Water light	off|on
+Lighting & RT	picture	leave_out	Heap defrag and heat haze	run|left out
+Lighting & RT	picture	light_estimate	Light estimate	0.8|1|0.5|off
+Lighting & RT	picture	neutral_probe	Neutral probe light	off|on
+Lighting & RT	picture	reflection_estimate	Reflection estimate	off|on
+Lighting & RT	picture	fog_cap	Fog brightness cap	1|0.5|0.6|0.75|1.5|2|no cap
+Lighting & RT	picture	mirror_light	Mirror light	1|off|2|4
+Camera & effects	picture	depth_of_field	Depth of field	off|on
+Camera & effects	picture	first_person	First-person view	off|on
+Camera & effects	picture	first_person_fov	First-person FOV	70|71|72|73|74|75|76|77|78|79|80|81|82|83|84|85|86|87|88|89|90|91|92|93|94|95|96|97|98|99|100|101|102|103|104|105|106|107|108|109|110|111|112|113|114|115|116|117|118|119|120
+Camera & effects	picture	vignette	Vignette	off|on
+Camera & effects	picture	aim_vignette	Aim and speed vignette	off|on
+Camera & effects	picture	dark_edges	Dark screen edges	off|on
+Camera & effects	picture	heat_haze	Heat haze	off|on
+Camera & effects	picture	darkening_strength	Screen darkening strength	custom|0%|25%|50%|75%|100%
+Camera & effects	picture	screen_overlay	Screen overlay	off|on
+Camera & effects	picture	lens_flare	Lens flare	off|on
+Camera & effects	picture	motion_blur	Motion blur	off|on
+Camera & effects	picture	motion_blur_limit	Motion blur limit	4|8|12|16|24|32
+Camera & effects	picture	motion_blur_scale	Motion blur scale	0.25|0.5|0.75|1|1.5|2
+Camera & effects	menu	chroma_scrub	Chroma Scrub	0|1
+Input & vibration	controls	lt_strength	LT Strength	100|99|98|97|96|95|94|93|92|91|90|89|88|87|86|85|84|83|82|81|80|79|78|77|76|75|74|73|72|71|70|69|68|67|66|65|64|63|62|61|60|59|58|57|56|55|54|53|52|51|50|49|48|47|46|45|44|43|42|41|40|39|38|37|36|35|34|33|32|31|30|29|28|27|26|25|24|23|22|21|20|19|18|17|16|15|14|13|12|11|10|9|8|7|6|5|4|3|2|1
+Input & vibration	controls	rt_strength	RT Strength	100|99|98|97|96|95|94|93|92|91|90|89|88|87|86|85|84|83|82|81|80|79|78|77|76|75|74|73|72|71|70|69|68|67|66|65|64|63|62|61|60|59|58|57|56|55|54|53|52|51|50|49|48|47|46|45|44|43|42|41|40|39|38|37|36|35|34|33|32|31|30|29|28|27|26|25|24|23|22|21|20|19|18|17|16|15|14|13|12|11|10|9|8|7|6|5|4|3|2|1
+Input & vibration	controls	strength_step	Strength Step	5|1|2|10|20|25
+Input & vibration	controls	vibration_strength	Vibration Strength	100|99|98|97|96|95|94|93|92|91|90|89|88|87|86|85|84|83|82|81|80|79|78|77|76|75|74|73|72|71|70|69|68|67|66|65|64|63|62|61|60|59|58|57|56|55|54|53|52|51|50|49|48|47|46|45|44|43|42|41|40|39|38|37|36|35|34|33|32|31|30|29|28|27|26|25|24|23|22|21|20|19|18|17|16|15|14|13|12|11|10|9|8|7|6|5|4|3|2|1|0
+Input & vibration	controls	trigger_vibration_strength	Trigger Vibration Strength	100|99|98|97|96|95|94|93|92|91|90|89|88|87|86|85|84|83|82|81|80|79|78|77|76|75|74|73|72|71|70|69|68|67|66|65|64|63|62|61|60|59|58|57|56|55|54|53|52|51|50|49|48|47|46|45|44|43|42|41|40|39|38|37|36|35|34|33|32|31|30|29|28|27|26|25|24|23|22|21|20|19|18|17|16|15|14|13|12|11|10|9|8|7|6|5|4|3|2|1|0
+Input & vibration	controls	vibration_game	Vibration Game	1|0
+Input & vibration	controls	vibration_braking	Vibration Braking	1|0
+Input & vibration	controls	vibration_traction	Vibration Traction	1|0
+Input & vibration	controls	vibration_shifts	Vibration Shifts	1|0
+Input & vibration	controls	vibration_damage	Vibration Damage	1|0
+Input & vibration	controls	vibration_crashes	Vibration Crashes	1|0
+Input & vibration	controls	vibration_landings	Vibration Landings	1|0
+Input & vibration	controls	wheel_invert	Wheel Invert	0|1
+Input & vibration	controls	mouse_linear_look	Mouse Linear Look	1|0
+Input & vibration	controls	lmb_melee	LMB Melee	0|b|x|1
+Input & vibration	menu	controls	Controls	auto|mnk|pad|dualsense
+Input & vibration	menu	prompts	Prompts	auto|xbox|playstation|keys
+Input & vibration	menu	map_drag_invert	Map Drag Invert	0|1
+Input & vibration	menu	pc_controls	PC Controls	truekeys|suspect
+Input & vibration	menu	mouse_capture	Mouse Capture	1|0
+Input & vibration	menu	bindings_only	Bindings Only	0|1
+Input & vibration	menu	wheel_hold	Wheel Hold	0|1
+Input & vibration	menu	wheel_sensitivity	Wheel Sensitivity	0.008|0.004|0.012|0.016|0.024
+Input & vibration	menu	map_drag_sensitivity	Map Drag Sensitivity	2.5|0.5|1|5|10
+Input & vibration	menu	native_mouse	Native Mouse	1|0
+Input & vibration	menu	map_key_speed	Map Key Speed	0.25|0.4|0.75|1
+Input & vibration	menu	english_keyboard	English Keyboard	0|1
+Input & vibration	menu	game_keyboard	Game Keyboard	1|0
+Input & vibration	menu	generic_pads	Generic Pads	1|0
+Input & vibration	menu	hid_pads	Hid Pads	1|0
+DualSense	menu	ds_triggers	Triggers	auto|1|0
+DualSense	menu	ds_link	Link	auto|bluetooth|usb
+DualSense	menu	ds_trigger_strength	Trigger Strength	10|off|1|2|3|4|5|6|7|8|9|11|12|13|14|15|16|17|18|19|20
+DualSense	menu	ds_aim_trigger	Aim Trigger	same|off|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+DualSense	menu	ds_shoot_trigger	Shoot Trigger	same|off|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+DualSense	menu	ds_brake_trigger	Brake Trigger	same|off|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+DualSense	menu	ds_gas_trigger	Gas Trigger	same|off|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+DualSense	menu	ds_stiffness	Stiffness	off|1|2|3|4|5|6|7|8|9|10
+DualSense	menu	ds_lightbar	Lightbar	dynamic|off|blue|red|amber|magenta|green|purple|white
+DualSense	menu	ds_lightbar_first	Lightbar First	same|blue|red|amber|magenta|green|purple|white
+DualSense	menu	ds_lightbar_second	Lightbar Second	same|blue|red|amber|magenta|green|purple|white
+DualSense	menu	ds_police_lights	Police Lights	1|0
+DualSense	menu	ds_wanted_stars	Wanted Stars	0|1
+DualSense	menu	ds_haptics	Haptics	auto|1|0
+DualSense	menu	ds_haptics_boost	Haptics Boost	off|low|medium|high|max
+DualSense	menu	ds_speaker	Speaker	pad|both|0
+DualSense	menu	ds_speaker_volume	Speaker Volume	100|90|80|70|60|50|40|30|20|10
+DualSense	menu	ds_phone	Phone	1|0
+DualSense	menu	ds_police_radio	Police Radio	1|0
+DualSense	menu	ds_mute_button	Mute Button	0|1
+DualSense	menu	ds_touchpad	Touchpad	1|map|swipes|0
+DualSense	menu	ds_touch_speed	Touch Speed	5|1|2|3|4|6|7|8|9|10
+DualSense	menu	ds_touch_invert	Touch Invert	0|1
+DualSense	menu	ds_swipe_up	Swipe Up	off|up|down|left|right|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3|options|touchpad
+DualSense	menu	ds_swipe_down	Swipe Down	off|up|down|left|right|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3|options|touchpad
+DualSense	menu	ds_swipe_left	Swipe Left	off|up|down|left|right|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3|options|touchpad
+DualSense	menu	ds_swipe_right	Swipe Right	off|up|down|left|right|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3|options|touchpad
+DualSense	menu	ds_swipe_up_hold	Swipe Up Hold	off|up|down|left|right|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3|options|touchpad
+DualSense	menu	ds_swipe_down_hold	Swipe Down Hold	off|up|down|left|right|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3|options|touchpad
+DualSense	menu	ds_swipe_left_hold	Swipe Left Hold	off|up|down|left|right|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3|options|touchpad
+DualSense	menu	ds_swipe_right_hold	Swipe Right Hold	off|up|down|left|right|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3|options|touchpad
+DualSense	menu	dualsense	Dualsense	auto|1|0
+Overlay & HUD	picture	hud_placement	HUD placement	centered|screen edges
+Overlay & HUD	picture	hud_scale	HUD scale	50%|75%|100%|125%|150%
+Overlay & HUD	picture	panel_scale	Performance overlay size	50%|60%|70%|75%|80%|90%|100%|110%|120%|125%|130%|140%|150%|200%|250%
+Overlay & HUD	picture	panel_side	F9 panel side	left|right
+Overlay & HUD	menu	perf_overlay	Performance overlay	0|mini|1
+Overlay & HUD	menu	advisor	Advisor	1|0
+Overlay & HUD	menu	panel_shown	Panel Shown	0|mini|1
+Overlay & HUD	menu	panel_corner	Panel Corner	top-left|top-right|bottom-left|bottom-right
+Overlay & HUD	menu	panel_opacity	Panel Opacity	50|0|25|75|100
+Overlay & HUD	menu	panel_color	Panel Color	black|plum|graphite|navy|petrol|forest|wine|violet|brown|midnight
+Overlay & HUD	menu	panel_small_detail	Panel Small Detail	1|0
+Overlay & HUD	menu	what_limits_fps	What Limits FPS	0|1
+Overlay & HUD	menu	fps_line	FPS Line	1|0
+Overlay & HUD	menu	stats_see	Statistics opacity	25|50|75|100
+Overlay & HUD	menu	stats_fps	Stats FPS	1|0
+Overlay & HUD	menu	stats_game	Stats Game	1|0
+Overlay & HUD	menu	stats_picture	Stats Picture	1|0
+Overlay & HUD	menu	stats_gpu	Stats GPU	1|0
+Overlay & HUD	menu	stats_gpu_temp	Stats GPU Temp	0|1
+Overlay & HUD	menu	stats_memory	Stats Memory	1|0
+Overlay & HUD	menu	stats_cpu	Stats CPU	1|0
+Overlay & HUD	menu	stats_specs	Stats Specs	1|0
+Overlay & HUD	menu	stats_graphs	Stats Graphs	1|0
+Overlay & HUD	menu	stats_cost	Stats Cost	0|1
+Overlay & HUD	menu	menu_mouse	Menu Mouse	1|0
+Overlay & HUD	menu	menu_layout	Menu Layout	middle|left|right
+Overlay & HUD	menu	menu_graphs	Menu Graphs	1|0
+Overlay & HUD	menu	language	Menu language	en|de|fr|pl|tr|zh-CN|zh-TW|es|pt-BR|ru|it|cs
+System	picture	skip_intro	Skip intro videos	off|on|all
+System	picture	skip_start	Skip start screen	off|on
+System	picture	dark_title	Dark title bar	off|on|auto
+System	picture	keep_awake	Keep screen on	off|on
+System	picture	pause_idle	Idle power saver	off|1 min|5 min
+System	picture	record_side	Render thread priority boost	off|on
+System	picture	screenshot_folder	Screenshot folder	suspect|pictures|captures
+System	picture	dsp_gain	World speaker volume	100%|150%|200%|300%|400%
+System	picture	preload_workers	Precompile workers	auto|1|2|4|6|8|12|16|24|32
+System	menu	audio_heap_lock	Audio Heap Lock	0|1
+System	menu	view_notice	View Notice	1|0
+System	menu	achievements	Achievements	1|0
+System	menu	pause_entries	Pause Entries	1|0
+Advanced	picture	nvapi_cvv	NVAPI CPU-Visible VRAM (CVV)	off|on
+Advanced	menu	rebar	Resizable BAR	1|0
+Advanced	menu	rrb	RRB	0|1
+Advanced	menu	wc_no_back	Wc No Back	1|0
+Advanced	menu	ram_trim	Ram Trim	driver-cache|soft|whole|off
+Advanced	menu	pipeline_release	Pipeline Release	1|0
+Advanced	menu	movie_gate	Movie Gate	0|1
+Advanced	menu	cutscene_gate	Cutscene Gate	0|1
+Advanced	menu	early_depth	Early Depth	1|0
+Advanced	menu	relay	Relay	2|1|0
+Advanced	menu	card_steps	Card Steps	2|1|0
+Advanced	menu	placed_fills	Placed Fills	0|1
+Advanced	menu	narrow_barriers	Narrow Barriers	0|1
+Advanced	menu	indirect_batch	Indirect Batch	2|1|0
+Advanced	menu	card_buffers_min_kb	Card Buffers Min KB	1024|64
+Advanced	menu	port_constants	Port Constants	0|1
+Advanced	menu	thin	Thin	1|0
+Advanced	menu	join_parts	Join Parts	8|1
+Advanced	menu	async_submit	Async Submit	0|1
+Advanced	menu	recording_threads	Recording Threads	title|6|7|8
+Advanced	menu	bake_flush_narrow	Bake Flush Narrow	1|0
+Advanced	menu	rain_range	Rain Range	1|0
+Advanced	menu	record_guard	Record Guard	1|0
+Untested	untested	desired_fps	Desired frame rate	30|40|60
+Untested	untested	directional_shadow_quality	Sun shadow quality	low|medium|high|ultra
+Untested	untested	global_illumination_quality	Global illumination quality	low|medium|high|ultra
+Untested	untested	graphics_quality_preset	Graphics quality preset	0|1|2|3
+Untested	untested	lighting_quality	Lighting quality	low|medium|high|ultra
+Untested	untested	local_shadow_quality	Local shadow quality	low|medium|high|ultra
+Untested	untested	mirror_quality	Mirror quality	low|medium|high|ultra
+Untested	untested	particle_quality	Particle quality	low|medium|high|ultra
+Untested	untested	reflection_quality	Reflection quality	low|medium|high|ultra
+Untested	untested	subsurface_scatter_quality	Subsurface scattering	low|medium|high|ultra
+Untested	untested	tessellation	Tessellation	low|medium|high|ultra
+Untested	untested	texture_quality	Texture quality	low|medium|high|ultra
+Untested	untested	volumetrics_quality	Volumetrics quality	low|medium|high|ultra
+Untested	untested	water_quality	Water quality	low|medium|high|ultra
+Untested	untested	async_compute_enabled	Asynchronous compute	off|on
+Untested	untested	alpha_transmission	Light through thin surfaces	low|medium|high|ultra
+Untested	untested	bvh_quality	Ray-tracing structure quality	low|medium|high|ultra
+Untested	untested	damage_models_enabled	Damage models	off|on
+Untested	untested	decal_quality	Decal quality	low|medium|high|ultra
+Untested	untested	decoration_texture_shift	Decoration texture shift	0|1|2|3
+Untested	untested	deepsurface_quality	Deep surface quality	low|medium|high|ultra
+Untested	untested	directional_screen_space_shadow_quality	Sun screen-space shadows	0|1|2|3
+Untested	untested	fur_display_quality	Fur display quality	low|medium|high|ultra
+Untested	untested	grass_lod	Grass detail distance	0.25|0.5|0.75|1|1.5|2|4
+Untested	untested	hair_gpu_memory_budget	Hair memory budget	low|medium|high|ultra
+Untested	untested	hair_simulation_quality	Hair simulation quality	low|medium|high|ultra
+Untested	untested	object_detail_distance	Object detail distance	0.25|0.5|0.75|1|1.5|2|4
+Untested	untested	texture_distance_all	Texture distance, all	0.25|0.5|0.75|1|1.5|2|4
+Untested	untested	texture_distance_high_mat	Texture distance, high mat.	0.0625|0.125|0.1875|0.25|0.375|0.5|1
+Untested	untested	texture_distance_medium_mat	Texture distance, medium mat.	0.125|0.25|0.375|0.5|0.75|1|2
+Untested	untested	texture_distance_low_mat	Texture distance, low mat.	0.25|0.5|0.75|1|1.5|2|4
+Untested	untested	texture_distance_buildings	Texture distance, buildings	0.25|0.5|0.75|1|1.5|2|4
+Untested	untested	texture_distance_objects	Texture distance, objects	0.25|0.5|0.75|1|1.5|2|4
+Untested	untested	texture_distance_hd_models	Texture distance, HD models	0.25|0.5|0.75|1|1.5|2|4
+Untested	untested	texture_distance_lone_hd	Texture distance, lone HD	0.25|0.5|0.75|1|1.5|2|4
+Untested	untested	texture_distance_distant	Texture distance, distant	0.5|1|1.5|2|3|4|8
+Untested	untested	texture_distance_far_1	Texture distance, far 1	1|2|3|4|6|8|16
+Untested	untested	texture_distance_far_2	Texture distance, far 2	2|4|6|8|12|16|32
+Untested	untested	texture_distance_far_3	Texture distance, far 3	4|8|12|16|24|32|64
+Untested	untested	texture_distance_far_4	Texture distance, far 4	8|16|24|32|48|64|128
+Untested	untested	small_cull_threshold	Small object cull size	0|0.5|1|2|4
+Untested	untested	texture_upgrades_a_frame	Texture upgrades a frame	1|2|5|10|20|40
+Untested	untested	texture_streaming_quality	Texture streaming quality	low|medium|high|ultra
+Untested	untested	lens_flares_screen_res_div_exponent	Lens flare resolution shift	0|1|2|3|4
+Untested	untested	people_texture_limit	People texture limit	low|medium|high|ultra
+Untested	untested	people_props_texture_limit	People props texture limit	low|medium|high|ultra
+Untested	untested	pom_quality	Parallax occlusion quality	low|medium|high|ultra
+Untested	untested	rt_directional_shadows	Ray-traced sun shadows	low|medium|high|ultra
+Untested	untested	rt_local_shadows	Ray-traced local shadows	low|medium|high|ultra
+Untested	untested	rt_lod_light_shadows	Ray-traced distant lights	off|on
+Untested	untested	rt_dynamic_shadows	Ray-traced moving shadows	off|on
+Untested	untested	shadow_alpha_shadow_quality	See-through shadow quality	low|medium|high|ultra
+Untested	untested	shadow_alpha_tinted_shadows	Tinted see-through shadows	off|on
+Untested	untested	shadow_grass_shadows	Grass shadows	low|medium|high|ultra
+Untested	untested	shadow_long_shadows	Long shadows	off|on
+Untested	untested	shadow_particle_shadows	Particle shadows	off|on
+Untested	untested	shadow_soft_shadows	Soft shadows	low|medium|high|ultra
+Untested	untested	sharpen_intensity	Sharpening strength (adv.)	0|0.25|0.5|0.75|1|1.25|1.5|2
+Untested	untested	ssro_sample_count	Screen-space samples	1|2|4|8
+Untested	untested	transfer_queues_enabled	Transfer queues	off|on
+Untested	untested	tree_quality	Tree quality	low|medium|high|ultra
+Untested	untested	tree_tessellation_enabled	Tree tessellation	off|on
+Untested	untested	imposter_quality	Imposter quality	low|medium|high|ultra
+Untested	untested	vehicle_lod_bias	Vehicle detail bias	-1|-0.5|0|0.5|1
+Untested	untested	vehicle_texture_limit	Vehicle texture limit	low|medium|high|ultra
+Untested	untested	vehicle_hd_count	High-detail vehicles	0|1|2|3|4|6|8
+Untested	untested	volumetrics_lighting_quality	Volumetric lighting quality	low|medium|high|ultra
+Untested	untested	volumetrics_raymarch_resolution_unclamped	Volumetric full resolution	off|on
+Untested	untested	water_lighting_quality	Water lighting quality	low|medium|high|ultra
+Untested	untested	water_reflection_res_x	Water reflection width	256|512|1024|2048
+Untested	untested	water_reflection_res_y	Water reflection height	128|256|512|1024
+Untested	untested	water_reflection_ssr	Water screen-space reflection	off|on
+Untested	untested	water_simulation_quality	Water simulation quality	low|medium|high|ultra
+Untested	untested	water_surface_wave_sim_quality	Water wave simulation	low|medium|high|ultra
+Untested	untested	water_tessellation_quality	Water tessellation	low|medium|high|ultra
+Untested	untested	weapon_texture_limit	Weapon texture limit	low|medium|high|ultra
+Untested	untested	world_height_shadow_quality	Height-map shadow quality	0|1|2|3
+Untested	untested	map_msaa	Map multisampling	off|on
+Untested	untested	vrs_enabled	Variable-rate shading	off|on
+Untested	untested	timecycle_quality	Time-of-day quality	low|medium|high|ultra
+Untested	untested	texture_level_bias	Texture level bias	-2|-1|-0.5|0|0.5|1

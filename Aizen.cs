@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Diagnostics;
 using System.Windows.Forms;
@@ -219,10 +219,16 @@ class Play {
                 return;
             }
             if(args.Length==1 && args[0]=="--live-icon"){MatchIcon(dir,DateTime.MinValue);return;}
+#if !LOCAL_DESKTOP
             if(Array.IndexOf(args,"--preview-setup")<0)dir=Distribution.Prepare(args);
+#endif
             if(args.Length==1&&args[0]=="--portable-check")return;
             string exe=Path.Combine(dir,"suspect-native.exe");
+#if LOCAL_DESKTOP
+            string config=Path.Combine(dir,"AizenVI.local");
+#else
             string config=Path.Combine(Extras.Home,"AizenVI.local");
+#endif
             var p=Profile.Load(config);
             bool check=Array.IndexOf(args,"--check")>=0;
             if(Array.IndexOf(args,"--preview-setup")>=0){
@@ -242,18 +248,32 @@ class Play {
                 if(!running.HasExited)throw new Exception("A session is already running. Wait for it to finish.");
             }
             bool setup=p.Folder.Length==0 || Array.IndexOf(args,"--setup")>=0 || (Control.ModifierKeys&Keys.Shift)!=0;
-            if(!check){Directory.CreateDirectory(Extras.Home);if(Extras.CheckUpdate())return;}
+            if(!check){
+                Directory.CreateDirectory(Extras.Home);
+#if !LOCAL_DESKTOP
+                if(Extras.CheckUpdate())return;
+#endif
+            }
             if(p.Folder.Length==0){
                 string local=Path.Combine(dir,"AizenVI.controller");
                 if(File.Exists(local))p.Folder=Profile.Find(File.ReadAllText(local).Trim());
                 if(p.Folder.Length==0)p.Folder=Profile.Find(Environment.GetEnvironmentVariable("SUSPECT_NATIVE_GAME_DIR"));
             }
             if(setup&&!check){
-                using(var form=new Setup(p,null,null,dir))if(form.ShowDialog()!=DialogResult.OK)return;
+                using(var form=new Setup(p,null,null,dir)){
+                    if(form.ShowDialog()!=DialogResult.OK)return;
+                    Dashboard.EnabledOnLaunch=form.ShowDashboard;
+                }
                 p.ApplyMode(dir);
                 p.Save(config);
             }
             if(p.Folder.Length==0)throw new Exception("Select the game folder in setup.");
+            if(!setup&&!check&&Dashboard.Requested(args)){
+                using(var dashboard=new Dashboard(p,dir,config,false)){
+                    if(dashboard.ShowDialog()!=DialogResult.OK)return;
+                    setup=dashboard.Changed;
+                }
+            }
             string game=p.Folder;
             string file=Path.Combine(game,Profile.Game);
             var info=new ProcessStartInfo(exe,"run \""+file+"\" --console "+p.ConsoleModel);
@@ -272,15 +292,22 @@ class Play {
             env["SUSPECT_NATIVE_UPDATE_CHECK"]="0"; env["SUSPECT_NATIVE_LOG"]="info";
             if(File.Exists(dir+"AizenVI.controller"))env["SUSPECT_NATIVE_MNK"]="0";
             env["SUSPECT_NATIVE_NO_PADS"]="0";
+#if LOCAL_DESKTOP
+            env["SUSPECT_NATIVE_DLSS_PATH"]=Path.Combine(dir,"dlss");
+            env["SUSPECT_NATIVE_STREAMLINE_DIR"]=Path.Combine(dir,"streamline");
+            string xess=Path.Combine(dir,"xess");
+#else
             string xess=Path.Combine(Extras.Home,"xess");
+#endif
             if(Directory.Exists(xess))env["SUSPECT_NATIVE_XESS_PATH"]=xess;
-            if(File.Exists(dir+"AizenVI.controller") && File.Exists(dir+@"xess\libxess_fg.dll") && File.Exists(dir+@"xess\libxell.dll"))env["SUSPECT_NATIVE_FRAME_GENERATOR"]="xess";
-            if(File.Exists(dir+"AizenVI.controller"))env["SUSPECT_NATIVE_RRB"]="0";
+            if(File.Exists(dir+"AizenVI.controller") && !GameSettings.Configured(Path.Combine(Extras.Home,@"data\7952987A\settings.ini"),"frame_generator") && String.IsNullOrEmpty(env["SUSPECT_NATIVE_FRAME_GENERATOR"]) && File.Exists(dir+@"xess\libxess_fg.dll") && File.Exists(dir+@"xess\libxell.dll"))env["SUSPECT_NATIVE_FRAME_GENERATOR"]="xess";
+            if(File.Exists(dir+"AizenVI.controller") && !GameSettings.Configured(Path.Combine(Extras.Home,@"data\7952987A\menu_style.ini"),"rrb") && String.IsNullOrEmpty(env["SUSPECT_NATIVE_RRB"]))env["SUSPECT_NATIVE_RRB"]="0";
             const string workers="SUSPECT_NATIVE_SUBRENDER_WORKERS";
             if(File.Exists(dir+"AizenVI.controller") && Environment.ProcessorCount==6 && String.IsNullOrEmpty(env[workers]) && Array.IndexOf(args,"--auto-workers")<0)env[workers]="5";
             if(check){
                 if(!File.Exists(file) || !info.CreateNoWindow || env["AIZEN_PREPARE_FIRST"]!="1") {Environment.ExitCode=2;return;}
-                Report(dir);return;
+                if(Profile.Find(game)==""||!File.Exists(exe)){Environment.ExitCode=2;return;}
+                return;
             }
             DateTime launch=DateTime.UtcNow.AddSeconds(-2);
             var status=new ProgressInfo();

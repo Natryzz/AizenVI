@@ -1,11 +1,11 @@
 # AizenVI
 
-## [💬 Join the AizenVI Discord](https://discord.gg/RfKwFhzawg)
+## [💬 Join the AizenVI Discord](https://discord.gg/XrKPNMmcdT)
 
 Get help, share screenshots and performance results, or send feedback in English or French.
 
 > [!IMPORTANT]
-> **NVIDIA and AMD(experimental) GPUs only.** AizenVI 1.0.0 supports Windows x64 with a DirectX 12–capable NVIDIA GPU. Intel graphics cards are unsupported.
+> NVIDIA is the primary GPU target. AMD support is experimental. Intel graphics are unsupported.
 
 A Windows x64 launcher for VI Native engine. Choose a console profile and a graphics preset, prepare known shaders and pipelines, then launch from the same executable next time.
 
@@ -25,6 +25,20 @@ You need 64-bit Windows, .NET Framework 4.8, a DirectX 12–capable NVIDIA graph
 4. Click **Prepare & play**. The first run can take time. You may minimize preparation. The compact splash appears as the game starts.
 
 Run the same executable again to reuse your choices. Hold **Shift** at startup or use `--setup` to revisit setup. Applying a preset again replaces the five settings below. Later launches preserve in-game edits.
+
+## Dashboard and controls
+
+Choose **Dashboard** under **Startup** to see the launcher before each game, or **Direct launch** to skip it. The dashboard includes light and dark themes, a searchable settings editor, game files, save tools and runtime setup.
+
+| Key | Action |
+| --- | --- |
+| Hold **Ctrl** when opening AizenVI | Open the dashboard once |
+| Hold **Shift** when opening AizenVI | Run setup again |
+| **F10** in game | Open **Display and info → Start → Show launcher on startup** to change the next launch |
+| **F9** in game | Cycle through FPS only, compact, full and off |
+| **F4** in game | Toggle the standalone FPS line |
+
+Already using the earlier 1.0.0 build? Download the new EXE manually and open it instead. The updater only prompts for higher version numbers.
 
 ## Presets
 

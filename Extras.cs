@@ -13,7 +13,11 @@ using System.Web.Script.Serialization;
 using System.Collections.Generic;
 
 static class Extras {
+#if LOCAL_DESKTOP
+    public static readonly string Home=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"home");
+#else
     public static readonly string Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"app.aizeniv.build");
+#endif
     public static string Hash(string path){
         using(var sha=SHA256.Create())using(var f=File.OpenRead(path))
             return BitConverter.ToString(sha.ComputeHash(f)).Replace("-","").ToLowerInvariant();
