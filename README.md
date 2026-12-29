@@ -5,7 +5,7 @@
 Get help, share screenshots and performance results, or send feedback in English or French.
 
 > [!IMPORTANT]
-> **NVIDIA and AMD(experimental) GPUs only.** AizenVI 1.0.0 supports Windows x64 with a DirectX 12–capable NVIDIA GPU. AMD and Intel graphics cards are unsupported.
+> **NVIDIA and AMD(experimental) GPUs only.** AizenVI 1.0.0 supports Windows x64 with a DirectX 12–capable NVIDIA GPU. Intel graphics cards are unsupported.
 
 A Windows x64 launcher for VI Native engine. Choose a console profile and a graphics preset, prepare known shaders and pipelines, then launch from the same executable next time.
 
