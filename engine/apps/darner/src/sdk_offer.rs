@@ -355,7 +355,7 @@ fn box_question(question: &str) -> &str {
 fn message_box(text: &str, flags: u32) -> i32 {
     use windows_sys::Win32::UI::WindowsAndMessaging::{MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW};
     let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
-    let (text, title) = (wide(text), wide("Darner"));
+    let (text, title) = (wide(text), wide("AizenVI"));
     // SAFETY: both strings end with a nul and live through the call; no owner window.
     unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), flags | MB_TOPMOST | MB_SETFOREGROUND) }
 }

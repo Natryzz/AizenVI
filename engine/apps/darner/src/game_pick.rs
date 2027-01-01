@@ -111,7 +111,7 @@ fn pick(_title: &str) -> Option<PathBuf> {
 fn again(text: &str) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{IDRETRY, MB_ICONWARNING, MB_RETRYCANCEL, MB_SETFOREGROUND, MessageBoxW};
     let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    let (text, title) = (wide(text), wide("Darner"));
+    let (text, title) = (wide(text), wide("AizenVI"));
     // SAFETY: two texts that end with a zero and outlive the call.
     unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_RETRYCANCEL | MB_ICONWARNING | MB_SETFOREGROUND) == IDRETRY }
 }

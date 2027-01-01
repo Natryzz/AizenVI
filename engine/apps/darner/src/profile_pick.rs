@@ -1389,7 +1389,7 @@ mod window {
                 ..std::mem::zeroed()
             };
             RegisterClassExW(&wc);
-            let title = wide("Darner");
+            let title = wide("AizenVI");
             let hwnd = CreateWindowExW(
                 0,
                 class.as_ptr(),

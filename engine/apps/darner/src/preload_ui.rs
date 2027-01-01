@@ -11,8 +11,11 @@
 //! pipeline, not a hang). The lines, printed and logged, are also written to `<Darner folder>\logs\darner-preload-<time>-<pid>.log`, which a player can
 //! attach to a report.
 //!
-//! Drawn by hand with GDI in the colours, face and shapes of the settings menu, so it needs no manifest and no common controls. It follows Windows'
-//! light or dark app theme (`theme`): chosen when it opens, changed live when the system changes it.
+//! `DARNER_PRELOAD_WINDOW=0` (AizenVI's launcher): no window. The launcher shows the progress from the lines printed, and has the window's two
+//! buttons as files it writes into `native` beside this program ([`PLAY_SIGN`], [`QUIT_SIGN`]).
+//!
+//! Drawn by hand with GDI in the colours, faces and shapes of AizenVI's settings menu (F10), so it needs no manifest and no common controls. One look
+//! whatever Windows' app theme is, as the menu has.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -126,6 +129,53 @@ static START_WHEN_DONE: AtomicBool = AtomicBool::new(true);
 /// otherwise (it failed) closes the window, as it always did, and the start goes on.
 fn stays_open(ended: bool, finished: bool, start_when_done: bool) -> bool {
     ended && finished && !start_when_done
+}
+
+/// The window's buttons for a start without it: empty files a launcher writes into `native` beside this program. Play now, and quit.
+const PLAY_SIGN: &str = "preload.play";
+const QUIT_SIGN: &str = "preload.quit";
+
+/// Where those files are looked for, if this start has no window (`DARNER_PRELOAD_WINDOW=0`).
+fn signs() -> Option<[PathBuf; 2]> {
+    if !std::env::var("DARNER_PRELOAD_WINDOW").is_ok_and(|v| v.trim() == "0") {
+        return None;
+    }
+    let folder = std::env::current_exe().ok()?.parent()?.join("native");
+    Some([folder.join(PLAY_SIGN), folder.join(QUIT_SIGN)])
+}
+
+/// What the files ask for, as [`CHOICE`] has it; each is taken away as it is read. Quit goes first, and play now counts only for work that has the
+/// button (`has_play`): asked of other work it is forgotten, not kept for the next.
+fn asked([play, quit]: &[PathBuf; 2], has_play: bool) -> u8 {
+    let taken = |sign: &Path| {
+        let there = sign.exists();
+        if there {
+            let _ = std::fs::remove_file(sign);
+        }
+        there
+    };
+    match (taken(play), taken(quit)) {
+        (_, true) => 2,
+        (true, false) if has_play => 1,
+        _ => 0,
+    }
+}
+
+/// In the window's place: returns once the work ended or a file made the choice.
+fn wait_for(signs: &[PathBuf; 2], has_play: bool) {
+    while !ENDED.load(Ordering::Relaxed) {
+        let choice = asked(signs, has_play);
+        if choice != 0 {
+            CHOICE.store(choice, Ordering::Relaxed);
+            let _ = writeln!(std::io::stdout(), "preload        the launcher asked: {}", if choice == 1 { "play now" } else { "quit" });
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+fn progress() -> Progress {
+    lock(&PROGRESS).clone()
 }
 
 /// What the start does with a `choice` (0 none, 1 play now, 2 quit) made when the preload
@@ -366,6 +416,11 @@ pub(crate) fn show(mut command: Command, look: &'static Look) -> Outcome {
     CHOICE.store(0, Ordering::Relaxed);
     HOVER.store(0, Ordering::Relaxed);
     START_WHEN_DONE.store(true, Ordering::Relaxed);
+    let signs = signs();
+    // (What was asked of earlier work is not for this.)
+    for sign in signs.iter().flatten() {
+        let _ = std::fs::remove_file(sign);
+    }
     let log = log_path();
     *lock(&LOG_PATH) = log.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
     command.stdin(Stdio::null());
@@ -411,7 +466,10 @@ pub(crate) fn show(mut command: Command, look: &'static Look) -> Outcome {
             });
         })
     });
-    window::show();
+    match &signs {
+        Some(signs) => wait_for(signs, look.play.is_some()),
+        None => window::show(),
+    }
     let choice = CHOICE.load(Ordering::Relaxed);
     // Stopping the child closes stdout and sets ENDED too. Keep the state at the decision.
     let ended = ENDED.load(Ordering::Relaxed);
@@ -446,8 +504,8 @@ mod window {
     use std::time::Instant;
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, SIZE as SIZE_T, WPARAM};
     use windows_sys::Win32::Graphics::Gdi::{
-        BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen, CreateRoundRectRgn, CreateSolidBrush,
-        DeleteDC, DeleteObject, DrawTextW, EndPaint, FillRect, FrameRect, GetDC, GetStockObject, GetTextExtentPoint32W, HDC,
+        AddFontMemResourceEx, BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen, CreateRoundRectRgn, CreateSolidBrush,
+        DeleteDC, DeleteObject, DrawTextW, EndPaint, FillRect, GetDC, GetStockObject, GetTextExtentPoint32W, HDC, HFONT,
         InvalidateRect, LineTo, MoveToEx, PAINTSTRUCT, ReleaseDC, RoundRect, SRCCOPY, SelectClipRgn, SelectObject,
         SetBkMode, SetTextCharacterExtra, SetTextColor,
     };
@@ -457,7 +515,7 @@ mod window {
         AdjustWindowRect, CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
         GetMessageW, GetSystemMetrics, IDC_ARROW, KillTimer, LoadCursorW, LoadIconW, MSG, PostQuitMessage, RegisterClassExW,
         SM_CXSCREEN, SM_CYSCREEN, SW_SHOW, SetForegroundWindow, SetTimer, ShowWindow, TranslateMessage, WM_CLOSE, WM_DESTROY,
-        WM_ERASEBKGND, WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSEXW, WS_CAPTION, WS_MINIMIZEBOX,
+        WM_ERASEBKGND, WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT, WM_TIMER, WNDCLASSEXW, WS_CAPTION, WS_MINIMIZEBOX,
         WS_SYSMENU,
     };
 
@@ -472,7 +530,7 @@ mod window {
     const PAD: i32 = 22;
     /// The gap between the buttons, and between the box's row and the first button.
     const GAP: i32 = 12;
-    /// The font size and letter spacing of the two big buttons' labels ([`pill`]).
+    /// The font size of the two buttons' labels ([`button`]).
     const BIG: i32 = 14;
 
     /// The width of `what` as [`text`] draws it, at 96 dots an inch.
@@ -480,7 +538,7 @@ mod window {
         // SAFETY: a screen DC taken and given back here; the font is selected out and deleted.
         unsafe {
             let dc = GetDC(std::ptr::null_mut());
-            let font = CreateFontW(-scaled(size), 0, 0, 0, if bold { 700 } else { 400 }, 0, 0, 0, 1, 0, 0, 5, 0, face().as_ptr());
+            let font = font(size, bold, false);
             let old = SelectObject(dc, font);
             SetTextCharacterExtra(dc, scaled(spacing));
             let w = wide(what);
@@ -496,7 +554,7 @@ mod window {
     /// Play now's (where there is one) and Quit's places (96 dpi; left, top, right, bottom), each as wide as its label and [`PAD`] either side,
     /// right-aligned.
     fn buttons() -> (Option<[i32; 4]>, [i32; 4]) {
-        let wide_of = |key: &str| label_width(&super::tr(key).to_uppercase(), BIG, true, 1) + 2 * PAD;
+        let wide_of = |key: &str| label_width(&super::tr(key), BIG, true, 0) + 2 * PAD;
         let right = SIZE.0 - MARGIN;
         let play = look().play.map(|label| [right - wide_of(label), ROW[0], right, ROW[1]]);
         let right = play.map_or(right, |play| play[0] - GAP);
@@ -523,19 +581,20 @@ mod window {
     /// A colour (sRGB, 0 to 255 each), as in the settings menu (`darner-gpu` `overlay/dfont.rs`).
     type Rgb = (u8, u8, u8);
 
-    /// The colours of the window. Dark is the F10 settings menu's, copied from
-    /// `overlay/dfont.rs` `theme` (that module is private to `darner-gpu`): keep the two in
-    /// step. Light keeps its two accents and turns the ground and the text round; it follows the
-    /// system's app theme (`darner_hle::modules::theme`, as the game window's title bar does).
+    /// The colours of the window: those of the settings menu (`native` `panels/f1/overlay`).
     #[derive(Clone, Copy)]
     pub(super) struct Theme {
-        /// The box's background, its border, and the bar behind the row picked.
+        /// The ground from its lower left to its upper right, and lines on it.
         pub(super) bg: Rgb,
-        pub(super) border: Rgb,
         pub(super) row_hi: Rgb,
-        /// The two accents: the bar on top runs from one to the other.
+        pub(super) border: Rgb,
+        /// A button that is not the first, an empty bar.
+        pub(super) well: Rgb,
+        /// The line under the header, and the far end of the bar.
         pub(super) pink: Rgb,
-        pub(super) cyan: Rgb,
+        /// The first button from its top to its bottom; what is done of the bar.
+        pub(super) white: Rgb,
+        pub(super) pale: Rgb,
         /// On and live; notes.
         pub(super) mint: Rgb,
         pub(super) amber: Rgb,
@@ -543,65 +602,52 @@ mod window {
         pub(super) text: Rgb,
         pub(super) label: Rgb,
         pub(super) muted: Rgb,
-        /// Text and tick on the accents' gradient.
+        /// Text and tick on white.
         pub(super) on_accent: Rgb,
-        /// What a hovered accent is mixed towards.
-        pub(super) lift: Rgb,
     }
 
-    pub(super) const DARK: Theme = Theme {
-        bg: (17, 13, 28),
-        border: (58, 43, 82),
-        row_hi: (35, 26, 56),
-        pink: (255, 79, 163),
-        cyan: (92, 235, 255),
-        mint: (92, 255, 184),
-        amber: (255, 184, 92),
-        text: (232, 226, 244),
-        label: (198, 190, 218),
-        muted: (146, 136, 172),
-        on_accent: (17, 13, 28),
-        lift: (232, 226, 244),
+    pub(super) const THEME: Theme = Theme {
+        bg: (62, 41, 80),
+        row_hi: (126, 70, 116),
+        border: (116, 88, 130),
+        well: (52, 32, 66),
+        pink: (255, 138, 190),
+        white: (255, 255, 255),
+        pale: (236, 218, 236),
+        mint: (200, 255, 226),
+        amber: (255, 222, 166),
+        text: (250, 250, 250),
+        label: (232, 220, 236),
+        muted: (224, 208, 228),
+        on_accent: (33, 20, 43),
     };
-
-    pub(super) const LIGHT: Theme = Theme {
-        bg: (250, 247, 253),
-        border: (190, 178, 214),
-        row_hi: (232, 225, 245),
-        pink: (255, 79, 163),
-        cyan: (92, 235, 255),
-        mint: (0, 112, 70),
-        amber: (146, 80, 0),
-        text: (28, 21, 46),
-        label: (62, 52, 90),
-        muted: (96, 85, 126),
-        on_accent: (17, 13, 28),
-        lift: (255, 255, 255),
-    };
-
-    /// Whether the window is drawn dark; set from the system's theme when it is made and when
-    /// the system changes it.
-    static DARK_NOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
     /// The colours now.
     fn theme() -> &'static Theme {
-        if DARK_NOW.load(Ordering::Relaxed) { &DARK } else { &LIGHT }
+        &THEME
     }
 
-    /// Takes the system's theme: the colours, and the title bar's.
-    ///
-    /// # Safety
-    /// `hwnd` is the window's.
-    unsafe fn follow_system(hwnd: HWND) {
-        let dark = darner_hle::modules::theme::system_is_dark();
-        DARK_NOW.store(dark, Ordering::Relaxed);
-        // SAFETY: the caller's window.
-        unsafe { darner_hle::modules::theme::set_title_dark(hwnd, dark) };
-    }
-
-    /// The settings menu's face (`overlay/dfont.rs` `UI`); GDI takes another where it is missing.
-    const FACE: &str = "Bahnschrift";
+    /// The menu's faces: headings, and everything else ([`own_faces`]). GDI takes another where one is missing.
+    const HEADING: &str = "Bahnschrift Condensed";
+    const FACE: &str = "Inter";
+    const FACE_STRONG: &str = "Inter SemiBold";
     const FACE_CJK: &str = "Microsoft YaHei UI";
+
+    /// Inter is not part of Windows: the program has it, for itself alone.
+    fn own_faces() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            let files: [&[u8]; 2] = [
+                include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts/Inter-Regular.ttf")),
+                include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts/Inter-SemiBold.ttf")),
+            ];
+            for file in files {
+                let mut fonts = 0;
+                // SAFETY: the bytes are part of the program and GDI copies them; `fonts` is a local it writes into.
+                unsafe { AddFontMemResourceEx(file.as_ptr().cast(), file.len() as u32, std::ptr::null(), &mut fonts) };
+            }
+        });
+    }
 
     /// `a` towards `b` by `t` (0 to 1).
     fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
@@ -613,9 +659,18 @@ mod window {
         u32::from(r) | u32::from(g) << 8 | u32::from(b) << 16
     }
 
-    /// The face's name, as a wide string.
-    fn face() -> Vec<u16> {
-        wide(if darner_core::i18n::language().starts_with("zh") { FACE_CJK } else { FACE })
+    /// A font of the window; `spacing` marks a heading, which has a face of its own. The caller deletes it.
+    fn font(size: i32, bold: bool, heading: bool) -> HFONT {
+        own_faces();
+        let name = match (darner_core::i18n::language().starts_with("zh"), heading, bold) {
+            (true, ..) => FACE_CJK,
+            (_, true, _) => HEADING,
+            (_, _, true) => FACE_STRONG,
+            _ => FACE,
+        };
+        let (name, weight) = (wide(name), if heading || bold && name == FACE_CJK { 700 } else if bold { 600 } else { 400 });
+        // SAFETY: the name ends with a nought and outlives the call.
+        unsafe { CreateFontW(-scaled(size), 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, 5, 0, name.as_ptr()) }
     }
 
     fn wide(text: &str) -> Vec<u16> {
@@ -675,6 +730,35 @@ mod window {
         }
     }
 
+    /// `r` from `a` at its top to `b` at its bottom (a row at a time).
+    ///
+    /// # Safety
+    /// `dc` is a device context to draw into.
+    unsafe fn down(dc: HDC, r: &RECT, a: Rgb, b: Rgb) {
+        let h = (r.bottom - r.top).max(1);
+        for y in 0..h {
+            // SAFETY: as the function's.
+            unsafe { fill(dc, &RECT { top: r.top + y, bottom: r.top + y + 1, ..*r }, mix(a, b, y as f32 / h as f32)) };
+        }
+    }
+
+    /// The menu's ground: violet at the lower left, rose at the upper right.
+    ///
+    /// # Safety
+    /// `dc` is a device context to draw into.
+    unsafe fn ground(dc: HDC, r: &RECT) {
+        const CELL: i32 = 4;
+        let (w, h) = ((r.right - r.left).max(1), (r.bottom - r.top).max(1));
+        for y in (0..h).step_by(CELL as usize) {
+            for x in (0..w).step_by(CELL as usize) {
+                let t = x as f32 / w as f32 * 0.65 + (1.0 - y as f32 / h as f32) * 0.35;
+                let cell = RECT { left: r.left + x, top: r.top + y, right: (r.left + x + CELL).min(r.right), bottom: (r.top + y + CELL).min(r.bottom) };
+                // SAFETY: as the function's.
+                unsafe { fill(dc, &cell, mix(theme().bg, theme().row_hi, t)) };
+            }
+        }
+    }
+
     /// `draw` with its drawing cut to `r` with round ends (a radius of half its height is a pill).
     ///
     /// # Safety
@@ -712,26 +796,22 @@ mod window {
         }
     }
 
-    /// A pill with a label, as the menu's buttons: pink to cyan with dark text when `on` (the
-    /// menu's picked button), an outline in `ink` otherwise. `hot`: under the pointer.
+    /// A button as the menu's: white with dark text when `on` (the first one), dark glass with a thin rim otherwise. `hot`: under the pointer.
     ///
     /// # Safety
     /// `dc` is a device context to draw into.
-    unsafe fn pill(dc: HDC, at: [i32; 4], label: &str, on: bool, hot: bool, ink: Rgb, size: i32) {
+    unsafe fn button(dc: HDC, at: [i32; 4], label: &str, on: bool, hot: bool) {
         // SAFETY: only the drawing helpers above, on the caller's `dc`.
         unsafe {
             let r = rect(at);
-            let radius = (r.bottom - r.top) / 2;
-            let upper = label.to_uppercase();
+            let radius = scaled(3);
             if on {
-                let lift = if hot { 0.22 } else { 0.0 };
-                let (a, b) = (mix(theme().pink, theme().lift, lift), mix(theme().cyan, theme().lift, lift));
-                rounded(dc, &r, radius, || gradient(dc, &r, a, b));
-                text(dc, &upper, at, size, true, theme().on_accent, DT_CENTER | DT_VCENTER, 1);
+                let low = if hot { theme().white } else { theme().pale };
+                rounded(dc, &r, radius, || down(dc, &r, theme().white, low));
             } else {
-                outline(dc, &r, radius, if hot { theme().text } else { ink }, scaled(2), hot.then_some(theme().row_hi));
-                text(dc, &upper, at, size, true, if hot { theme().text } else { ink }, DT_CENTER | DT_VCENTER, 1);
+                outline(dc, &r, radius, if hot { theme().text } else { theme().border }, 1, Some(theme().well));
             }
+            text(dc, label, at, BIG, true, if on { theme().on_accent } else { theme().text }, DT_CENTER | DT_VCENTER, 0);
         }
     }
 
@@ -744,10 +824,10 @@ mod window {
         unsafe {
             let (box_at, row) = check_places();
             let r = rect(box_at);
-            let radius = scaled(5);
+            let radius = scaled(4);
             if on {
-                rounded(dc, &r, radius, || gradient(dc, &r, theme().pink, theme().cyan));
-                // The tick, in the ground's colour.
+                rounded(dc, &r, radius, || fill(dc, &r, theme().white));
+                // The tick, dark.
                 let pen = CreatePen(0, scaled(2).max(2), col(theme().on_accent));
                 let old = SelectObject(dc, pen);
                 let (w, h) = (r.right - r.left, r.bottom - r.top);
@@ -761,7 +841,7 @@ mod window {
                 SelectObject(dc, old);
                 DeleteObject(pen);
             } else {
-                outline(dc, &r, radius, if hot { theme().pink } else { theme().label }, 2, Some(if hot { theme().row_hi } else { theme().bg }));
+                outline(dc, &r, radius, if hot { theme().text } else { theme().label }, 1, Some(theme().well));
             }
             let label = [box_at[2] + 10, row[1], row[2], row[3]];
             text(dc, super::tr("preload.start_when_done"), label, 13, false, if hot || on { theme().text } else { theme().label }, DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS, 0);
@@ -772,13 +852,12 @@ mod window {
     /// `dc` is a device context to draw into.
     #[allow(clippy::too_many_arguments)]
     unsafe fn text(dc: HDC, what: &str, at: [i32; 4], size: i32, bold: bool, colour: Rgb, format: u32, spacing: i32) {
-        // SAFETY: `dc` is valid (the function's contract). `face` (NUL-terminated by `wide`) and `w` (the same)
-        // outlive the CreateFontW and DrawTextW calls that read them; length -1 tells DrawTextW to stop at the NUL.
+        // SAFETY: `dc` is valid (the function's contract). `w` (NUL-terminated by `wide`)
+        // outlives the DrawTextW call that reads it; length -1 tells DrawTextW to stop at the NUL.
         // `r` is a local RECT, writable for DrawTextW. The font is selected out (`old` restored) before DeleteObject,
         // and the text colour and character extra are reset or left only on the caller's `dc`.
         unsafe {
-            let face = face();
-            let font = CreateFontW(-scaled(size), 0, 0, 0, if bold { 700 } else { 400 }, 0, 0, 0, 1, 0, 0, 5, 0, face.as_ptr());
+            let font = font(size, bold, spacing > 0);
             let old = SelectObject(dc, font);
             SetTextColor(dc, col(colour));
             SetTextCharacterExtra(dc, scaled(spacing));
@@ -820,36 +899,30 @@ mod window {
         let (step, count, activity) = lines(p, v.now);
         let hover = v.hover;
         // SAFETY: `dc` is valid and the size of `client` (the function's contract), so drawing at `client`'s
-        // coordinates stays inside it. The frame brush is made and deleted here; `client` and every RECT passed on
+        // coordinates stays inside it. `client` and every RECT passed on
         // are live references; the helpers are called with that same `dc`, as their contracts need. The closures only
         // call helpers on the same `dc` and borrow locals that outlive each `rounded` call.
         unsafe {
-            // The menu's ground: dark, a little more violet to the right, a frame, the gradient on top.
-            gradient(dc, client, theme().bg, theme().row_hi);
-            let frame = CreateSolidBrush(col(theme().border));
-            FrameRect(dc, client, frame);
-            DeleteObject(frame);
-            gradient(dc, &RECT { left: 0, top: 0, right: client.right, bottom: scaled(4) }, theme().pink, theme().cyan);
+            ground(dc, client);
             SetBkMode(dc, 1);
             let right = SIZE.0 - MARGIN;
-            // The header, small caps style: capitals, spaced.
-            text(dc, &super::tr(look().title).to_uppercase(), [MARGIN, 18, right, 50], 21, true, theme().text, DT_LEFT | DT_VCENTER, 2);
-            text(dc, crate::header::build_name(), [MARGIN, 30, right, 50], 13, false, theme().muted, DT_RIGHT, 0);
-            gradient(dc, &rect([MARGIN, 54, right, 55]), theme().pink, theme().cyan);
+            // The header in the menu's heading face: what the work is, and whose window it is. (1: a heading, a little spaced.)
+            text(dc, &super::tr(look().title).to_uppercase(), [MARGIN, 16, right, 48], 25, true, theme().text, DT_LEFT | DT_VCENTER, 1);
+            text(dc, "AIZENVI", [MARGIN, 16, right, 48], 20, true, theme().text, DT_RIGHT | DT_VCENTER, 1);
+            gradient(dc, &rect([MARGIN, 53, right, 55]), theme().pink, theme().row_hi);
             let step_colour = if p.finished { theme().mint } else { theme().label };
             text(dc, &step, [MARGIN, 62, right, 84], 15, false, step_colour, DT_LEFT | DT_END_ELLIPSIS, 0);
-            // The bar: a rounded track, filled pink to cyan.
-            let bar = rect([MARGIN, 94, right, 108]);
+            // The bar: a rounded track, filled pink to white.
+            let bar = rect([MARGIN, 96, right, 106]);
             let radius = (bar.bottom - bar.top) / 2;
-            rounded(dc, &bar, radius, || fill(dc, &bar, theme().row_hi));
+            rounded(dc, &bar, radius, || fill(dc, &bar, theme().well));
             let full = p.finished && p.total > 0;
             let width = if p.total > 0 && !full { i64::from(bar.right - bar.left) * p.done.min(p.total) as i64 / p.total as i64 } else { 0 };
             let width = if full { bar.right - bar.left } else { width as i32 };
             if width > 0 {
                 let part = RECT { right: bar.left + width, ..bar };
-                rounded(dc, &part, radius, || gradient(dc, &part, theme().pink, theme().cyan));
+                rounded(dc, &part, radius, || gradient(dc, &part, theme().pink, theme().white));
             }
-            outline(dc, &bar, radius, theme().border, 1, None);
             text(dc, &count, [MARGIN, 116, right, 138], 15, false, theme().text, DT_LEFT, 0);
             text(dc, &activity, [MARGIN, 140, right, 160], 13, false, theme().amber, DT_LEFT, 0);
             text(dc, super::tr(look().about), [MARGIN, 172, right, 192], 13, false, theme().muted, DT_LEFT, 0);
@@ -863,9 +936,9 @@ mod window {
             }
             let (play, quit) = buttons();
             if let (Some(at), Some(label)) = (play, look().play) {
-                pill(dc, at, super::tr(label), true, hover == 1, theme().on_accent, BIG);
+                button(dc, at, super::tr(label), true, hover == 1);
             }
-            pill(dc, quit, super::tr("preload.quit"), false, hover == 2, theme().text, BIG);
+            button(dc, quit, super::tr("preload.quit"), false, hover == 2);
         }
     }
 
@@ -930,12 +1003,6 @@ mod window {
                 // No key plays now: the window comes to the front when it opens, and an Enter
                 // meant for another window (2026-12-10: 2.3 min into 83,495 pipelines) skipped
                 // the preload and left them all to the game's loading screen. Play now is a click.
-                WM_SETTINGCHANGE if darner_hle::modules::theme::is_setting_change(lparam) => {
-                    // The system's theme changed: take it and draw again.
-                    follow_system(hwnd);
-                    InvalidateRect(hwnd, std::ptr::null(), 0);
-                    return 0;
-                }
                 WM_CLOSE => {
                     CHOICE.store(2, Ordering::Relaxed);
                     DestroyWindow(hwnd);
@@ -976,7 +1043,7 @@ mod window {
             AdjustWindowRect(&mut r, style, 0);
             let (w, h) = (r.right - r.left, r.bottom - r.top);
             let (x, y) = ((GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2);
-            let title = wide(&format!("Darner {}", crate::header::build_name()));
+            let title = wide("AizenVI");
             let hwnd = CreateWindowExW(
                 0,
                 class.as_ptr(),
@@ -999,7 +1066,7 @@ mod window {
                     std::io::Error::last_os_error()
                 );
             } else {
-                follow_system(hwnd);
+                darner_hle::modules::theme::set_title_dark(hwnd, true);
                 SetTimer(hwnd, 1, 250, None);
                 ShowWindow(hwnd, SW_SHOW);
                 SetForegroundWindow(hwnd);
@@ -1051,30 +1118,44 @@ mod tests {
     }
 
     #[test]
-    fn both_themes_read_at_wcag_aa() {
-        for (name, t) in [("dark", &window::DARK), ("light", &window::LIGHT)] {
-            // every text colour on both grounds it is drawn on (the page's gradient runs bg to
-            // row_hi; the hovered button is row_hi)
-            for (what, ink) in [("text", t.text), ("label", t.label), ("muted", t.muted), ("mint", t.mint), ("amber", t.amber)] {
-                for ground in [t.bg, t.row_hi] {
-                    let c = contrast(ink, ground);
-                    assert!(c >= 4.5, "{name} {what} {ink:?} on {ground:?}: {c:.2}");
-                }
+    fn every_text_reads_at_wcag_aa() {
+        let t = &window::THEME;
+        for (what, ink) in [("text", t.text), ("label", t.label), ("muted", t.muted), ("mint", t.mint), ("amber", t.amber)] {
+            for ground in [t.bg, t.row_hi, t.well] {
+                let c = contrast(ink, ground);
+                assert!(c >= 4.5, "{what} {ink:?} on {ground:?}: {c:.2}");
             }
-            // the buttons' label and the tick on the accents' gradient
-            for accent in [t.pink, t.cyan] {
-                let c = contrast(t.on_accent, accent);
-                assert!(c >= 4.5, "{name} on_accent on {accent:?}: {c:.2}");
-            }
+        }
+        // the first button's label, and the tick
+        for ground in [t.white, t.pale] {
+            assert!(contrast(t.on_accent, ground) >= 4.5);
         }
     }
 
     #[test]
-    fn the_light_theme_is_light_and_keeps_the_accents() {
-        let (d, l) = (&window::DARK, &window::LIGHT);
-        assert_eq!((l.pink, l.cyan), (d.pink, d.cyan));
-        assert!(contrast(l.bg, (255, 255, 255)) < contrast(d.bg, (255, 255, 255)));
-        assert!(contrast(l.text, l.bg) > 10.0);
+    fn a_launchers_files_are_the_buttons_of_a_start_without_the_window() {
+        let dir = std::env::temp_dir().join(format!("darner-preload-ui-signs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let signs = [dir.join(PLAY_SIGN), dir.join(QUIT_SIGN)];
+        assert_eq!(asked(&signs, true), 0);
+        std::fs::write(&signs[0], "").unwrap();
+        assert_eq!(asked(&signs, true), 1);
+        // Taken away as it is read: asked once, not at every look.
+        assert!(!signs[0].exists());
+        assert_eq!(asked(&signs, true), 0);
+        // Work without the button (the game's programs): play now is forgotten, not kept for the pipelines after it.
+        std::fs::write(&signs[0], "").unwrap();
+        assert_eq!(asked(&signs, false), 0);
+        assert!(!signs[0].exists());
+        // Quit counts for any work, and before play now.
+        std::fs::write(&signs[0], "").unwrap();
+        std::fs::write(&signs[1], "").unwrap();
+        assert_eq!(asked(&signs, true), 2);
+        assert!(!signs[0].exists() && !signs[1].exists());
+        std::fs::write(&signs[1], "").unwrap();
+        assert_eq!(asked(&signs, false), 2);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

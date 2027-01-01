@@ -11,6 +11,7 @@ class Startup : Form {
     readonly Font brand=new Font("Segoe UI",21,FontStyle.Bold,GraphicsUnit.Pixel);
     readonly Font caption=new Font("Segoe UI",13,FontStyle.Regular,GraphicsUnit.Pixel);
     long poll;
+    public bool Preparing {get;private set;}
     readonly ProgressInfo status; public Startup(Process p,ProgressInfo live=null){status=live;
         child=p; Text="Aizen VI"; FormBorderStyle=FormBorderStyle.None;
         ClientSize=new Size(376,132);using(var outline=PaintKit.Shape(0,0,376,132,20))Region=new Region(outline);StartPosition=FormStartPosition.CenterScreen;
@@ -18,6 +19,7 @@ class Startup : Form {
         tick.Tick+=delegate {
             long now=clock.ElapsedMilliseconds;
             if(Play.ready){Close();return;}
+            if(status!=null&&child!=null)lock(status)if(status.Busy&&status.Fraction<1){Preparing=true;Close();return;}
             if(now>=poll){
                 poll=now+240;
                 if(child==null){if(now>=1200){Close();return;}}
@@ -352,6 +354,13 @@ class Play {
     static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr kind,IntPtr icon,uint flags,uint time,out IntPtr result);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+    [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,EntryPoint="SendMessageTimeoutW")]
+    static extern IntPtr SendText(IntPtr h,uint msg,IntPtr none,string text,uint flags,uint time,out IntPtr result);
+    // The game calls its own window "Americas".
+    internal static void NameWindow(Process p,IntPtr h){
+        p.Refresh();IntPtr done;
+        if(p.MainWindowHandle==h&&p.MainWindowTitle!="GTA VI")SendText(h,12,IntPtr.Zero,"GTA VI",2,500,out done);
+    }
     static IntPtr IconMessage(IntPtr h,uint m,int k,IntPtr v){
         IntPtr result;
         if(SendMessageTimeout(h,m,new IntPtr(k),v,2,1500,out result)==IntPtr.Zero)return IntPtr.Zero;
@@ -375,6 +384,7 @@ class Play {
                             uint pid;
                             GetWindowThreadProcessId(h,out pid);
                             if(pid!=p.Id || p.HasExited)return;
+                            NameWindow(p,h);
                             bool ok=true;
                             for(int k=0;k<2;k++){
                                 IntPtr icon=k==1?large.Handle:small.Handle;
@@ -392,6 +402,18 @@ class Play {
         }
     }
 
+    // The small card while files are checked, the preparation screen while shaders and pipelines are made. True: the player cancelled.
+    internal static bool ShowStart(Profile p,ProgressInfo status,Process process,string dir,bool preparing){
+        while(!ready&&!process.HasExited){
+            if(preparing){
+                using(var prep=new Setup(p,status,process,dir)){prep.ShowDialog();if(prep.Cancelled)return true;}
+                if(!status.Started)return false;
+            }
+            using(var splash=new Startup(process,status)){splash.ShowDialog();preparing=splash.Preparing;}
+            if(!preparing)return false;
+        }
+        return false;
+    }
     [STAThread] static void Main(string[] args) {
         try {
             System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
@@ -476,6 +498,8 @@ class Play {
                 if(File.Exists(Path.Combine(dir,"AizenVI.shared-frame")) || Array.IndexOf(args,"--shared-frame")>=0)env["AIZEN_FRAME_PATH"]="shared";
                 if(Array.IndexOf(args,"--mirror-frame")>=0)env["AIZEN_FRAME_PATH"]="mirror";
             }
+            /* The engine shows no window for its preparation: ours does (Setup). */
+            env["DARNER_PRELOAD_WINDOW"]="0";
             env["DARNER_GAME_DIR"]=game;
             env["DARNER_HOME"]=Extras.Home;
             env["DARNER_DATA_DIR"]=Path.Combine(Extras.Home,"data");
@@ -524,12 +548,7 @@ class Play {
                 var iconThread=new System.Threading.Thread(()=>{try{MatchIcon(dir,launch);}catch(Exception){}});
                 iconThread.IsBackground=true;iconThread.Start();
 
-                bool cancelled=false;
-                if(setup&&!ready&&!process.HasExited){
-                    using(var prep=new Setup(p,status,process,dir)){prep.ShowDialog();cancelled=prep.Cancelled;}
-                }
-                if(!cancelled&&!ready&&!process.HasExited&&(!setup||status.Started))
-                    using(var splash=new Startup(process,status))splash.ShowDialog();
+                bool cancelled=ShowStart(p,status,process,dir,setup);
                 process.WaitForExit();
                 if(presence!=null)presence.Dispose();
                 Mark("Host pid="+process.Id+" exit="+process.ExitCode+" (0x"+process.ExitCode.ToString("X8")+") cancelled="+cancelled);
