@@ -15,7 +15,7 @@ The source archive contains the engine fork used for this build, including Aizen
 
 Keep aizen-pipelines.bin in the archive root. Build-Engine.ps1 embeds these pipeline descriptions in the host. For isolated migration and update tests, run tests/Run.ps1 from the launcher tree. The candidate executable is a test fixture only.
 
-Before building the launcher or running its tests, extract the Microsoft.Web.WebView2 1.0.2903.40 NuGet package into a temporary folder and copy lib/net462 and runtimes/win-x64/native to the same relative paths in launcher. The dashboard includes adapted VODKA 0.9.2 styles and section definitions under GPLv3 and Archivo fonts under SIL OFL. See dashboard/LICENSE and dashboard/fonts/OFL.txt.
+Before building the launcher or running its tests, extract the Microsoft.Web.WebView2 1.0.2903.40 NuGet package into a temporary folder and copy lib/net462 and runtimes/win-x64/native to the same relative paths in launcher. The dashboard includes adapted VODKA 0.9.2 styles and section definitions under GPLv3 and Archivo fonts under SIL OFL. See src/dashboard/LICENSE and src/dashboard/fonts/OFL.txt.
 
 
 tests/RunFeatures.ps1 covers backups, restore, report redaction and session figures. tests/RunPresence.ps1 covers Discord IPC.
