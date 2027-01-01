@@ -35,6 +35,8 @@ cargo build --release --locked -p darner
 # Then run target\release\darner.exe where it is, or copy it beside the release darner.exe you play with
 ```
 
+The release's `darner_native.dll` is also tuned by a recorded play: see "A build that knows how it is played" in `engine/native/docs/PC_SYSTEM.md`. That is optional and changes only the speed.
+
 The release also carries two files of Darner's own release: Microsoft's D3D12Core.dll with its license (`DARNER_D3D12_DIR`) and the list of the game's pipelines (`DARNER_NATIVE_LIST`). Set each variable to the folder or file before the last step. Both are optional.
 
 Without `DARNER_NATIVE_DIR` the build goes through as well, but that `darner.exe` cannot start the game: it says that it "was made without the game's Windows program". The variable counts for the one PowerShell window. The tests (`cargo test --workspace`, here and in `native/`) are for changes to the code; a build does not need them.
