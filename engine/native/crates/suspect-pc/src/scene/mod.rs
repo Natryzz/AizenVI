@@ -69,6 +69,8 @@ enum Step {
     Shot(String),
     /// The frames of so long are counted, under a name.
     Measure(String, u128),
+    /// The scene's camera goes in a straight line to there in so long, and the frames are counted.
+    Fly(String, u128, Pose),
     /// The benchmark goes on by what it measured. (No word of a scene's file.)
     Decide,
     /// The benchmark says how far it is. (Neither.)
@@ -225,6 +227,18 @@ fn step(words: &[&str]) -> Result<Step, String> {
             }
             _ => Err("`measure` takes NAME SECONDS".into()),
         },
+        "fly" => match rest {
+            [name, seconds, x, y, z, pitch, heading] if word_name(name) => {
+                let seconds = number(seconds, "seconds")?;
+                if !(1.0..=60.0).contains(&seconds) {
+                    return Err(format!("fly {seconds}: want 1 to 60 seconds"));
+                }
+                let at = [number(x, "x")?, number(y, "y")?, number(z, "z")?];
+                let to = Pose { at, pitch: number(pitch, "pitch")?, heading: number(heading, "heading")?, fov: 55.0 };
+                Ok(Step::Fly((*name).into(), (f64::from(seconds) * 1000.0).round() as u128, to))
+            }
+            _ => Err("`fly` takes NAME SECONDS X Y Z PITCH HEADING, behind a `camera`".into()),
+        },
         "shot" => {
             let name = one("NAME")?;
             if !word_name(name) {
@@ -272,7 +286,7 @@ fn step(words: &[&str]) -> Result<Step, String> {
             [key, value @ ..] if !value.is_empty() => Ok(Step::Set((*key).into(), value.join(" "))),
             _ => Err("`set` takes KEY VALUE, as in settings.ini".into()),
         },
-        _ => Err(format!("`{verb}` is not a step: go, clock, weather, wait, ready, shot, measure, camera, freeze, empty, player, key or set")),
+        _ => Err(format!("`{verb}` is not a step: go, clock, weather, wait, ready, shot, measure, fly, camera, freeze, empty, player, key or set")),
     }
 }
 
@@ -328,6 +342,7 @@ enum Doing {
     Go(Box<Go>),
     Wait { until_ms: u128 },
     Measure { name: String, ms: u128, until_ms: u128 },
+    Fly { name: String, ms: u128, since_ms: u128, from: Pose, to: Pose },
     /// Until the PC renderer has every pipeline it asked for, for [`STILL_MS`] together (`since_ms`), or that long.
     Ready { until_ms: u128, since_ms: Option<u128> },
     Shot { name: String, path: PathBuf, since_ms: u128 },
@@ -417,8 +432,8 @@ impl Scene {
             return;
         }
         match self.doing {
-            Doing::Wait { .. } | Doing::Ready { .. } | Doing::Measure { .. } if self.place.is_some() => self.next -= 1,
-            Doing::Next | Doing::Wait { .. } | Doing::Ready { .. } | Doing::Measure { .. } => {}
+            Doing::Wait { .. } | Doing::Ready { .. } | Doing::Measure { .. } | Doing::Fly { .. } if self.place.is_some() => self.next -= 1,
+            Doing::Next | Doing::Wait { .. } | Doing::Ready { .. } | Doing::Measure { .. } | Doing::Fly { .. } => {}
             // (A `go` under way is done first, and a picture.)
             _ => return,
         }
@@ -476,7 +491,15 @@ impl Scene {
                             tracing::info!("scene: weather {name}, {}", stamp(frame));
                         }
                         Step::Wait(ms) => self.doing = Doing::Wait { until_ms: now + ms },
-                        Step::Measure(name, ms) => self.doing = Doing::Measure { name, ms, until_ms: now + ms },
+                        Step::Measure(name, ms) => {
+                            tracing::info!("scene: begins {name}");
+                            self.doing = Doing::Measure { name, ms, until_ms: now + ms };
+                        }
+                        Step::Fly(name, ms, to) => {
+                            let Some(from) = self.hold.camera() else { return Some(End::Lost(format!("fly {name}: no camera stands anywhere"))) };
+                            tracing::info!("scene: begins {name}");
+                            self.doing = Doing::Fly { name, ms, since_ms: now, from, to };
+                        }
                         Step::Decide => match self.bench.as_mut().map_or(Ok(Vec::new()), bench::Bench::decide) {
                             Ok(more) => self.steps.extend(more),
                             Err(why) => return Some(End::Lost(why)),
@@ -544,9 +567,24 @@ impl Scene {
                     let times = latest(&crate::render::frames::last_minute(), *ms as f32);
                     let long: f32 = times.iter().sum();
                     tracing::info!("scene: measure {name}: {} frames in {long:.0} ms, {:.1} a second, {}", times.len(), 1000.0 * times.len() as f32 / long.max(1.0), stamp(frame));
+                    say_times(name, &times);
                     if let Some(bench) = &mut self.bench {
                         bench.takes(name, times);
                     }
+                    self.doing = Doing::Next;
+                }
+                Doing::Fly { name, ms, since_ms, from, to } => {
+                    let gone = (self.ms)() - *since_ms;
+                    let part = (gone as f32 / *ms as f32).min(1.0);
+                    let between = |a: f32, b: f32| a + (b - a) * part;
+                    let at = std::array::from_fn(|i| between(from.at[i], to.at[i]));
+                    let (pitch, heading, fov) = (between(from.pitch, to.pitch), between(from.heading, to.heading), from.fov);
+                    self.hold.set_camera(Some(Pose { at, pitch, heading, fov }));
+                    if gone < *ms {
+                        return None;
+                    }
+                    let times = latest(&crate::render::frames::last_minute(), *ms as f32);
+                    say_times(name, &times);
                     self.doing = Doing::Next;
                 }
                 Doing::Ready { until_ms, since_ms } => {
@@ -576,6 +614,14 @@ impl Scene {
             }
         }
     }
+}
+
+/// Every frame's milliseconds of a stretch, for a tool that reads the log.
+fn say_times(name: &str, times: &[f32]) {
+    use std::fmt::Write as _;
+    let mut line = String::with_capacity(times.len() * 6);
+    times.iter().for_each(|t| _ = write!(line, "{t:.1} "));
+    tracing::info!("scene: times {name}: {}", line.trim_end());
 }
 
 static SCENE: Mutex<Option<Scene>> = Mutex::new(None);
