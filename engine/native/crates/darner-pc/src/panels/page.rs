@@ -3,18 +3,25 @@
 /// Red, green, blue.
 pub(super) type Colour = [u8; 3];
 
-pub(super) const GROUND: Colour = [0x0d, 0x08, 0x18];
-pub(super) const HEAD: Colour = [0x17, 0x0f, 0x2a];
-pub(super) const CHOSEN: Colour = [0x2d, 0x1c, 0x50];
-pub(super) const LINE: Colour = [0x2f, 0x22, 0x49];
-pub(super) const EDGE: Colour = [0x45, 0x33, 0x6b];
-pub(super) const TEXT: Colour = [0xf4, 0xf0, 0xff];
-pub(super) const QUIET: Colour = [0xb4, 0xa9, 0xd2];
-pub(super) const ACCENT: Colour = [0xff, 0x2d, 0x95];
-pub(super) const VALUE: Colour = [0xff, 0x9a, 0xcd];
-pub(super) const GOOD: Colour = [0x3d, 0xdc, 0x97];
-pub(super) const WARN: Colour = [0xff, 0xb5, 0x47];
-pub(super) const BAD: Colour = [0xff, 0x5c, 0x7a];
+// The one look's colours (`theme.rs`) by what a page writes with them.
+use super::theme::{self as look, rgb};
+pub(super) const GROUND: Colour = rgb(look::GLASS);
+pub(super) const HEAD: Colour = rgb(look::GLASS_LOW);
+pub(super) const LINE: Colour = rgb(look::SEPARATOR);
+pub(super) const EDGE: Colour = rgb(look::GLASS_BORDER_ON_GLASS);
+pub(super) const TEXT: Colour = rgb(look::TEXT_MAIN);
+pub(super) const QUIET: Colour = rgb(look::TEXT_SECOND);
+pub(super) const ACCENT: Colour = rgb(look::ACCENT);
+pub(super) const VALUE: Colour = rgb(look::TEXT_MAIN);
+pub(super) const GOOD: Colour = rgb(look::ACCENT);
+pub(super) const WARN: Colour = rgb(look::WARNING);
+pub(super) const BAD: Colour = rgb(look::ERROR);
+/// Help and legends: never the name of a thing or its value.
+pub(super) const FAINT: Colour = rgb(look::TEXT_THIRD);
+/// The words on the first button, and the top of a window of ours.
+pub(super) const INK: Colour = rgb(look::ON_PRIMARY);
+/// A panel's ground at its top edge: from there it runs down to [`GROUND`].
+pub(super) const GROUND_TOP: Colour = rgb(look::GLASS_TOP);
 
 /// Where words stand in the room they have.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -34,11 +41,17 @@ pub(super) struct How {
     pub(super) side: Side,
     /// They go on in the next line. (Otherwise they are one line in the middle of their room, cut off where it ends.)
     pub(super) wrap: bool,
+    /// Their letters stand a little apart: the small capitals over a part.
+    pub(super) apart: bool,
 }
 
 impl How {
     pub(super) const fn of(colour: Colour) -> How {
-        How { colour, em: 1.0, bold: false, side: Side::Left, wrap: false }
+        How { colour, em: 1.0, bold: false, side: Side::Left, wrap: false, apart: false }
+    }
+
+    pub(super) const fn apart(self) -> How {
+        How { apart: true, ..self }
     }
 
     pub(super) const fn em(self, em: f32) -> How {
@@ -58,9 +71,27 @@ impl How {
     }
 }
 
+/// The shapes of the one look (`theme.rs`), as the menu draws them.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Shape {
+    /// A box with corners so round (in the height of the text), in a colour that lies over what is there by so much of all.
+    Round(f32, Colour, f32),
+    /// The first button: a pill of silver. Its words are [`INK`] and bold.
+    First,
+    /// A dot in the middle of its room: what state something is in.
+    Dot(Colour),
+    /// How far something is, of one: a thin track along the middle of its room, filled in cold white that runs into the accent.
+    Progress(f32),
+    /// The small S, as high as its room.
+    Signature,
+    /// A line one texel thin along the top of its room, whatever the size of the picture: between two parts.
+    Line,
+}
+
 #[derive(Clone, Debug)]
 pub(super) enum Mark {
     Box { at: [f32; 2], size: [f32; 2], colour: Colour },
+    Shape { at: [f32; 2], size: [f32; 2], shape: Shape },
     Words { at: [f32; 2], size: [f32; 2], text: String, how: How },
     /// Numbers side by side, the last at the right, each as a column as high as it is large: one of `top` fills the room. Each of `lines` is a
     /// line across.
@@ -68,19 +99,30 @@ pub(super) enum Mark {
 }
 
 /// How much a panel covers of the picture under it.
-const COVERS: f32 = 0.94;
+const COVERS: f32 = look::part(look::GLASS_COVERS);
+/// How round a panel's corners are, in the height of its text (12 lines of 1080 where the text is 16 high).
+const ROUND: f32 = 0.75;
 
-/// A panel. (Boxes and columns lie in the order they were put there; words lie over all of them.)
+/// A panel. (Boxes, shapes and columns lie in the order they were put there; words lie over all of them.)
 #[derive(Clone, Debug, Default)]
 pub(super) struct Page {
     pub(super) size: [f32; 2],
     pub(super) covers: f32,
+    /// How round its corners are, in the height of its text.
+    pub(super) round: f32,
+    /// Its ground at the top edge and what that runs down to, which it is after so much of its height.
+    pub(super) ground: ([Colour; 2], f32),
     pub(super) marks: Vec<Mark>,
 }
 
 impl Page {
     pub(super) fn wide(width: f32) -> Page {
-        Page { size: [width, 0.0], covers: COVERS, marks: Vec::new() }
+        Page { size: [width, 0.0], covers: COVERS, round: ROUND, ground: ([GROUND_TOP, GROUND], look::GLASS_RUN), marks: Vec::new() }
+    }
+
+    /// A window of ours, over whatever there is: it covers all of it, deep black at its top that runs down into the night's blue.
+    pub(super) fn window(size: [f32; 2]) -> Page {
+        Page { size, covers: 1.0, round: 1.0, ground: ([INK, GROUND], 1.0), marks: Vec::new() }
     }
 
     /// Room as high as this below what there is: where it begins.
@@ -96,6 +138,19 @@ impl Page {
 
     pub(super) fn words(&mut self, at: [f32; 2], size: [f32; 2], text: impl Into<String>, how: How) {
         self.marks.push(Mark::Words { at, size, text: text.into(), how });
+    }
+
+    pub(super) fn shape(&mut self, at: [f32; 2], size: [f32; 2], shape: Shape) {
+        self.marks.push(Mark::Shape { at, size, shape });
+    }
+
+    /// The head of a panel of ours: the small S and, in small capitals, whose it is. How wide the two are.
+    pub(super) fn signed(&mut self, at: [f32; 2]) -> f32 {
+        // (22 lines of 1080 high, 20 wide; the capitals 12.)
+        const S: [f32; 2] = [1.26, 1.38];
+        self.shape(at, S, Shape::Signature);
+        self.words([at[0] + S[0] + 0.7, at[1]], [9.0, S[1]], "AIZEN", How::of(QUIET).em(0.72).bold().apart());
+        S[0] + 0.7 + 9.0
     }
 
     /// A thin line across, `margin` from both sides.

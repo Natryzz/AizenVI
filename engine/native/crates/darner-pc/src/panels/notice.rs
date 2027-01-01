@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use super::page::*;
-use super::{Event, lock, tell};
+use super::{Event, lock, paint, tell};
 
 /// How long each is seen.
 const STAYS: Duration = Duration::from_secs(6);
@@ -102,21 +102,37 @@ impl Notices {
         before || self.now.is_some()
     }
 
+    /// A card of glass as wide as what it says: a dot for what kind it is, what it is about in small letters, and the line itself. What a
+    /// key did is a pill of one line. (It comes and goes at once: fading would mean painting it anew many times a second.)
     pub(super) fn page(&self) -> Option<Page> {
-        const MARGIN: f32 = 1.0;
+        /// From the sides to what is in it; how wide the dot is (8 lines of 1080), and from the dot to the words.
+        const MARGIN: f32 = 1.2;
+        const DOT: f32 = 0.5;
+        const GAP: f32 = 0.65;
+        /// How much smaller what it is about is written.
+        const HEAD: f32 = 0.8;
         let (notice, _) = self.now.as_ref()?;
-        let letters = notice.text.chars().count().max(notice.head.chars().count()) as f32;
-        let wide = (0.62 * letters + 2.0 * MARGIN).clamp(16.0, 44.0);
+        let left = MARGIN + DOT + GAP;
+        let needs = (HEAD * paint::width(&notice.head, true)).max(paint::width(&notice.text, false));
+        let wide = (left + needs + MARGIN + 0.2).clamp(8.0, 46.0);
+        let room = wide - left - MARGIN;
         let mut p = Page::wide(wide);
-        p.more(0.5);
-        if !notice.head.is_empty() {
-            let y = p.more(1.4);
-            p.words([MARGIN, y], [wide - 2.0 * MARGIN, 1.4], &*notice.head, How::of(VALUE).em(0.85).bold());
+        // What may keep the game from going on has the warning's colour; all else the accent.
+        let dot = Shape::Dot(if notice.stays == LASTS { WARN } else { ACCENT });
+        if notice.head.is_empty() {
+            let y = p.more(2.3);
+            p.round = 1.15;
+            p.shape([MARGIN, y], [DOT, 2.3], dot);
+            p.words([left, y], [room, 2.3], &*notice.text, How::of(TEXT));
+            return Some(p);
         }
-        let y = p.more(1.7);
-        p.words([MARGIN, y], [wide - 2.0 * MARGIN, 1.7], &*notice.text, How::of(TEXT).bold());
-        p.more(0.5);
-        p.fill([0.0, 0.0], [0.24, p.size[1]], ACCENT);
+        p.more(0.6);
+        let y = p.more(1.25);
+        p.shape([MARGIN, y], [DOT, 1.25], dot);
+        p.words([left, y], [room, 1.25], &*notice.head, How::of(QUIET).em(HEAD).bold());
+        let y = p.more(1.5);
+        p.words([left, y], [room, 1.5], &*notice.text, How::of(TEXT));
+        p.more(0.7);
         Some(p)
     }
 }
@@ -157,5 +173,30 @@ mod tests {
         assert!(!notices.turn_with(&mut waiting, t + STAYS / 2 + BRIEF / 2));
         assert!(notices.turn_with(&mut waiting, t + STAYS / 2 + BRIEF));
         assert_eq!(notices.page().unwrap().text(), ["head", "first"]);
+    }
+
+    /// Each kind has its dot, and the card is as wide as what it says, within what a picture has room for. (With `DARNER_TEST_PICTURES`
+    /// they are written there, to be looked at.)
+    #[test]
+    fn each_kind_has_its_dot_and_is_as_wide_as_what_it_says() {
+        let seen = |head: &str, text: &str, stays| Notices { now: Some((Notice { head: head.into(), text: text.into(), stays }, Instant::now())) }.page().unwrap();
+        let dot = |p: &Page| p.marks.iter().find_map(|m| if let Mark::Shape { shape: Shape::Dot(colour), .. } = m { Some(*colour) } else { None });
+        let (short, long) = (seen("Screenshot", "one.png", STAYS), seen("Screenshot", "a picture with a far longer name than that.png", STAYS));
+        assert_eq!([dot(&short), dot(&seen("Damaged game file", "It may hang.", LASTS)), dot(&seen("", "on", BRIEF))], [Some(ACCENT), Some(WARN), Some(ACCENT)]);
+        assert!(short.size[0] < long.size[0] && seen("", &"long ".repeat(60), BRIEF).size[0] <= 46.0, "{} {}", short.size[0], long.size[0]);
+        assert!(seen("", "on", BRIEF).size[1] < short.size[1], "what a key did is one line");
+        paint::tests::pictured(|language, lines, em| {
+            let spanish = language == "es";
+            let kinds = [
+                ("logro", seen(crate::panels::f1::i18n::text("achievements.unlocked"), "Welcome to Vice City \u{b7} 20 G", STAYS)),
+                ("captura", seen(if spanish { "Captura" } else { "Screenshot" }, "Darner 2026-12-26 21.14.07.png", STAYS)),
+                ("aviso", seen(if spanish { "Memoria" } else { "Memory" }, if spanish { "A Windows casi no le queda. Cierra otros programas o amplía el archivo de paginación." } else { "Windows has almost none left to give. Close other programs or make the page file larger." }, LASTS)),
+                ("tecla", seen("", if spanish { "Generación de fotogramas: activada" } else { "Frame generation: on" }, BRIEF)),
+            ];
+            for (name, page) in kinds {
+                let (size, texels) = paint::paint(&page, em).unwrap();
+                paint::tests::picture(&format!("aviso-{name}-{language}-{lines}"), size, &texels, 24);
+            }
+        });
     }
 }

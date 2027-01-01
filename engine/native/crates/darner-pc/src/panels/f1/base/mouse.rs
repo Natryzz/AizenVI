@@ -296,7 +296,7 @@ pub(crate) const CONTROLS: &[ControlMeta] = &[
         key: "screenshot",
         aliases: &["screen_shot"],
         label: "Screenshot",
-        about: "Saves a screenshot as a PNG in the screenshots folder inside the Darner folder (HDR is turned into SDR). Works with mouse and keyboard on or off. F12 by default.",
+        about: "Saves a screenshot as a PNG in the screenshots folder inside the DARNER folder (HDR is turned into SDR). Works with mouse and keyboard on or off. F12 by default.",
         default_text: "F12",
     },
     ControlMeta {
@@ -896,7 +896,7 @@ const LINES: &[(&str, &[&str])] = &[
 ];
 
 /// Rows that are lines of Darner's own file here too.
-const DARNERS: &[&str] =
+const SUSPECTS: &[&str] =
     &["screenshot", "trigger_strength_up", "trigger_strength_down", "lt_strength_up", "lt_strength_down", "rt_strength_up", "rt_strength_down"];
 
 /// The lines that take one key only.
@@ -905,7 +905,7 @@ const ONE_KEY: &[&str] =
 
 /// Rows that are lines of Darner's own file: those, and the keys of the game's own actions.
 fn is_darners(row: &str) -> bool {
-    DARNERS.contains(&row) || darner_input::actions::is(row)
+    SUSPECTS.contains(&row) || darner_input::actions::is(row)
 }
 
 fn line_of(row: &str) -> Option<(&'static str, &'static [&'static str])> {
@@ -924,7 +924,7 @@ fn keep(row: &str, value: &str) -> Result<PathBuf, String> {
         darner_input::screenshot_keys_changed();
     } else if darner_input::actions::is(row) {
         darner_input::actions::bind(darner_input::kept_in_controls_ini);
-    } else if DARNERS.contains(&row) {
+    } else if SUSPECTS.contains(&row) {
         darner_input::strength::bind(darner_input::kept_in_controls_ini);
     }
     Ok(path)

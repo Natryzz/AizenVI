@@ -13,6 +13,7 @@ use std::sync::Arc;
 #[path = "studio.rs"]
 pub(super) mod studio;
 
+use crate::panels::words::{capital, say};
 use crate::panels::f1::base::game::settings::{Page, When};
 
 use crate::panels::f1::base::gpu::overlay::dmenu::{self, BarSpot};
@@ -174,7 +175,7 @@ pub(super) enum Item {
     Restart(&'static str),
     /// Keyboard driving (takes effect after a restart).
     KeyboardDriving,
-    /// Darner's DARNER FOLDER (`false`) and SHADER CACHE FOLDER (`true`) rows
+    /// Darner's SUSPECT FOLDER (`false`) and SHADER CACHE FOLDER (`true`) rows
     /// (`super::tools`, `crate::panels::f1::base::core::folders`).
     Folder(bool),
     /// Darner's Tools actions (`super::tools`): reset all to play defaults,
@@ -329,7 +330,7 @@ const LAYOUT: &[(&str, &[(&str, &[&str])])] = &[
             ("look.section.hud", &["hud_placement", "hud_scale"]),
             ("look.section.language", &["language"]),
             ("look.section.output", &["+display_mode", "+monitor", "+hdr", "+hdr_paper_white", "+hdr_max_nits", "sync_interval", "+tearing", "+pace"]),
-            ("look.section.start", &["+skip_intro", "+skip_start", "+dark_title"]),
+            ("look.section.start", &["+show_launcher", "+skip_intro", "+skip_start", "+dark_title"]),
             ("look.section.power", &["+keep_awake", "+pause_idle", "+record_side", "+cores", "+fast_sim"]),
             ("look.section.achievements", &["+achievements", "+pause_entries"]),
             ("look.section.screenshots", &["+screenshot_folder"]),
@@ -2006,18 +2007,15 @@ fn bar_act(s: &mut State, act: u32, armed: bool, rows: usize, tabs: usize) {
 }
 
 /// The bar as the painter takes it: its labels in the language shown, the focus, the menu.
-fn action_bar(s: &State, chinese: bool) -> dmenu::ActionBar {
+fn action_bar(s: &State) -> dmenu::ActionBar {
     let open = s.menu.look.open.map(|(from, focus)| {
         let list = entries_of(from);
         dmenu::BarMenu {
             from,
-            header: is_profile(from).then(|| upper(t("look.switch_player.label"), chinese)),
+            header: is_profile(from).then(|| capital(t("look.switch_player.label"))),
             lines: list
                 .iter()
-                .map(|e| match entry_line(e) {
-                    dmenu::BarLine::Entry { label, hint, look } => dmenu::BarLine::Entry { label: upper(&label, chinese), hint: upper(&hint, chinese), look },
-                    divider => divider,
-                })
+                .map(entry_line)
                 .collect(),
             focus: Some(focus),
             min_width: bar_menu(from).map_or(SAVE_MORE_WIDTH, |m| m.min_width),
@@ -2033,13 +2031,13 @@ fn action_bar(s: &State, chinese: bool) -> dmenu::ActionBar {
         menus: BAR_MENUS
             .iter()
             .map(|m| match m.id {
-                BarMenuId::Profile => dmenu::Trigger { prefix: Some(upper(t(m.label), chinese)), label: upper(&playing, chinese) },
-                _ => dmenu::Trigger { prefix: None, label: upper(t(m.label), chinese) },
+                BarMenuId::Profile => dmenu::Trigger { prefix: Some(capital(t(m.label))), label: playing.clone() },
+                _ => dmenu::Trigger { prefix: None, label: capital(t(m.label)) },
             })
             .collect(),
-        zip: upper(t("look.zip_logs.label"), chinese),
-        close: upper(t("look.close.label"), chinese),
-        save: upper(t("look.save_now.label"), chinese),
+        zip: capital(t("look.zip_logs.label")),
+        close: capital(t("look.close.label")),
+        save: capital(t("look.save_now.label")),
         focus: s.menu.look.bar,
         open,
         save_data: BAR_MENUS.iter().position(|m| m.id == BarMenuId::SaveData),
@@ -2077,7 +2075,11 @@ fn rows(tab: &Tab) -> Vec<Item> {
 }
 
 fn t(key: &str) -> &str {
-    if matches!(key, "DLSS 5" | "Neural rendering") { return key; }
+    match key {
+        "DLSS 5" => return key,
+        "Neural rendering" => return if let std::borrow::Cow::Borrowed(said) = say(key) { said } else { key },
+        _ => {}
+    }
     crate::panels::f1::base::core::i18n::text(key)
 }
 
@@ -2230,6 +2232,7 @@ pub(super) fn mouse(s: &mut State) -> bool {
     let mut changed = false;
     if studio::active(s) && notches != 0 {
         studio::act(s,if notches>0 { UP } else { DOWN });
+        studio::remember(s);
         return true;
     }
     if notches != 0 {
@@ -2239,6 +2242,7 @@ pub(super) fn mouse(s: &mut State) -> bool {
             for _ in 0..notches.unsigned_abs().min(8) {
                 act_on(s, act);
             }
+            studio::remember(s);
         } else {
             // The wheel scrolls the page, three rows a notch; the selection stays.
             let (tab, top, total, shown) = settle_top(s);
@@ -2255,9 +2259,11 @@ pub(super) fn mouse(s: &mut State) -> bool {
     let hit_of = |(at, size): mouse::MenuClick| dmenu::painted_output().and_then(|output| client_to_output(at, size, output)).and_then(dmenu::hit_at);
     if let Some(hit) = first_hit(clicks, hit_of) {
         click(s, hit);
+        studio::remember(s);
         changed = true;
+        settle_top(s);
     }
-    settle_top(s);
+    // Hover only selects already-visible rows. Preserve the scroll anchor without rebuilding the entire view.
     changed
 }
 
@@ -2270,9 +2276,8 @@ fn first_hit(clicks: Vec<mouse::MenuClick>, hit_of: impl Fn(mouse::MenuClick) ->
     clicks.into_iter().find_map(hit_of)
 }
 
-/// The place among the tab's rows of line `row` of the painted list: the lines before it that
-/// are rows.
-fn row_item(s: &State, row: usize) -> usize {
+/// Which of a list's lines the painted line `row` is: the lines before it that are rows.
+fn list_line(s: &State, row: usize) -> usize {
     let v = view(s);
     v.lines[..row.min(v.lines.len())].iter().filter(|l| !matches!(l, Line::Heading(_))).count()
 }
@@ -2300,16 +2305,14 @@ fn hover(s: &mut State, point: Option<(u32, u32)>) -> bool {
     match hit {
         // (The rows are the list's: the tab's, which are under it, keep their place.)
         Some(dmenu::Hit::Row { row, .. }) if super::tools::list_open() => {
-            let line = row_item(s, row);
+            let line = list_line(s, row);
             if super::tools::list_point(line) == Some(true) {
                 s.menu.note = None;
                 changed = true;
             }
         }
-        Some(dmenu::Hit::Row { row, .. }) => {
+        Some(dmenu::Hit::Row { item, tab, .. }) if tab == s.menu.look.tab => {
             changed |= s.menu.look.shortcut.take().is_some();
-            let item = row_item(s, row);
-            let tab = s.menu.look.tab;
             if s.menu.look.row.len() <= tab {
                 s.menu.look.row.resize(tab + 1, 0);
             }
@@ -2447,13 +2450,13 @@ fn click_inner(s: &mut State, hit: dmenu::Hit) {
         }
         // A line of a list (IMPORT SAVE and its like): as Enter on it.
         dmenu::Hit::Row { row, .. } if super::tools::list_open() => {
-            let line = row_item(s, row);
+            let line = list_line(s, row);
             if super::tools::list_point(line).is_some() {
                 act_on(s, CONFIRM);
             }
         }
-        dmenu::Hit::Row { row, back, tag } => {
-            let item = row_item(s, row);
+        dmenu::Hit::Row { item, tab: painted_tab, back, tag, .. } => {
+            if painted_tab != s.menu.look.tab { return; }
             let tab = s.menu.look.tab;
             if s.menu.look.row.len() <= tab {
                 s.menu.look.row.resize(tab + 1, 0);
@@ -3110,7 +3113,6 @@ struct View {
     compact: bool,
     expert: bool,
     presets: Option<(usize, Vec<String>)>,
-    chinese: bool,
     title: String,
     tabs: Vec<String>,
     tab: usize,
@@ -3176,10 +3178,6 @@ fn menu_layout(s: &State) -> String {
     menu::value(s, "menu_layout").or_else(|| std::env::var("DARNER_MENU_LAYOUT").ok()).unwrap_or_default()
 }
 
-fn upper(text: &str, chinese: bool) -> String {
-    if chinese { text.to_owned() } else { text.to_uppercase() }
-}
-
 /// The sizes of the new look's text, smallest first: kept value, message key, scale (as
 /// Darner's). Extra small (12-16, for long row descriptions) comes before the default, Small.
 const TEXTS: [(&str, &str, f32); 5] = [
@@ -3236,9 +3234,9 @@ fn view(s: &State) -> View {
         if section.title == RESULTS {
             let words = s.menu.look.search.clone().unwrap_or_default();
             let found = crate::panels::f1::base::core::i18n::format("look.search.found", &[&section.items.len(), &words.trim()]);
-            lines.push(Line::Heading(upper(&found, chinese)));
+            lines.push(Line::Heading(capital(&found)));
         } else {
-            lines.push(Line::Heading(upper(t(section.title), chinese || !s.menu.look.expert)));
+            lines.push(Line::Heading(capital(t(section.title))));
         }
         for item in &section.items {
             if n == at {
@@ -3480,7 +3478,7 @@ fn view(s: &State) -> View {
                 }
                 Item::Opt(o) => {
                     let opt = &s.opts[o];
-                    let label = if !s.menu.look.expert && opt.def.key=="upscaler_mode" {"Upscaling quality".into()} else {menu::setting_label(opt.def).to_owned()};
+                    let label = if !s.menu.look.expert && opt.def.key=="upscaler_mode" {say("Upscaling quality").into_owned()} else {menu::setting_label(opt.def).to_owned()};
                     match &opt.env {
                         Some((text, _)) => Line::Row {
                             label,
@@ -3505,10 +3503,10 @@ fn view(s: &State) -> View {
                             let values: Vec<String> = values.into_iter().enumerate().map(|(j, v)| with_size(s, opt, j.checked_sub(1), v)).collect();
                             let value = if !s.menu.look.expert && opt.wanted.is_none() {
                                 let name=match opt.def.key {
-                                    "upscaler"=>"Automatic".to_owned(),
-                                    _ if opt.def.target.layer_default()==Some("off")=>"Off (Default)".into(),
-                                    _ if opt.def.target.layer_default()==Some("on")=>"On (Default)".into(),
-                                    _ if opt.def.target.layer_default().is_none()=>"Game Default".into(),
+                                    "upscaler"=>say("Automatic").into_owned(),
+                                    _ if opt.def.target.layer_default()==Some("off")=>say("Off (Default)").into_owned(),
+                                    _ if opt.def.target.layer_default()==Some("on")=>say("On (Default)").into_owned(),
+                                    _ if opt.def.target.layer_default().is_none()=>say("Game Default").into_owned(),
                                     _=>opt.display_text(None),
                                 };
                                 with_size(s,opt,None,name)
@@ -3694,13 +3692,13 @@ fn view(s: &State) -> View {
         Some(&Item::Neural(k)) => {
             let r = neural::row(k);
             let options = r.values.into_iter().enumerate().map(|(i,v)| (neural::choice_label(&v), i == r.at)).collect();
-            (neural::label(k), r.help, options, vec![crate::panels::f1::base::gpu::dlss::neural::status()])
+            (neural::label(k), r.help, options, vec![say(&crate::panels::f1::base::gpu::dlss::neural::status()).into_owned()])
         }
         Some(Item::Heap) => {
             let read = super::extra::heap();
             let mut notes = vec![t("look.heap.admin").to_owned()];
             if read.is_none() {
-                notes.push(t("look.heap.unknown").to_owned());
+                notes.push(warning(t("look.heap.unknown").to_owned()));
             }
             if let Some(a) = super::extra::asked() {
                 notes.push(format!("\t{}", crate::panels::f1::base::core::i18n::format("look.heap.asked", &[&heap_name(Some(a))])));
@@ -3743,7 +3741,7 @@ fn view(s: &State) -> View {
             if super::extra::follows_controller(i) {
                 notes.push(t("look.start.follows_controller").to_owned());
             } else if super::extra::fixed(i) {
-                notes.push(crate::panels::f1::base::core::i18n::format("look.start.fixed_by", &[&o.first.unwrap_or("")]));
+                notes.push(warning(crate::panels::f1::base::core::i18n::format("look.start.fixed_by", &[&o.first.unwrap_or("")])));
             }
             if o.key == "controls" {
                 // Darner's fourth value, which the row's text came before.
@@ -3756,12 +3754,12 @@ fn view(s: &State) -> View {
                 notes.push(crate::panels::f1::base::core::i18n::format("look.fg_backend.now", &[&now]));
                 // (Also while Streamline still runs: it is the pick that takes the pictures away at the next start.)
                 if o.values[at].0 == "darner" && crate::render::mfg::needs_streamline() {
-                    notes.push(t("look.fg_backend.unlocker").to_owned());
+                    notes.push(warning(t("look.fg_backend.unlocker").to_owned()));
                 }
                 if o.values[at].0 == "streamline" && crate::render::mfg::is_held_by_streamline() {
                     notes.push(t("look.fg_backend.two").to_owned());
                 }
-                notes.push(crate::render::streamline::status());
+                notes.push(say(&crate::render::streamline::status()).into_owned());
             }
             if o.key == "pc_controls"
                 && let Some(file) = darner_input::truekeys::file()
@@ -3769,7 +3767,7 @@ fn view(s: &State) -> View {
                 notes.push(file.display().to_string());
             }
             if matches!(o.key, "mfg_unlocker" | "force_mfg_rtx40") {
-                notes.push(crate::render::mfg::status().to_owned());
+                notes.push(say(crate::render::mfg::status()).into_owned());
             }
             if o.key == "ray_reconstruction" {
                 notes.push(format!("\t{}", crate::render::rr::status()));
@@ -3778,16 +3776,16 @@ fn view(s: &State) -> View {
                 notes.push(format!("\t{}", crate::render::rr::raw_status()));
             }
             if o.key == "native_mouse" && !mouse::live_enabled() {
-                notes.push(t("look.native_mouse.needs_mnk").to_owned());
+                notes.push(warning(t("look.native_mouse.needs_mnk").to_owned()));
             }
             if o.key == "mouse_capture" && !mouse::live_enabled() {
-                notes.push(t("look.mouse_capture.needs_mnk").to_owned());
+                notes.push(warning(t("look.mouse_capture.needs_mnk").to_owned()));
             }
             if o.key == "pause_entries" && crate::panels::f1::base::achievements::pause::changed_by_another() {
-                notes.insert(0, t("look.start.pause_entries.changed").to_owned());
+                notes.insert(0, warning(t("look.start.pause_entries.changed").to_owned()));
             }
             if let Some(note) = waiting(s, i) {
-                notes = vec![t(note).to_owned()];
+                notes = vec![warning(t(note).to_owned())];
             }
             (
                 super::extra::words(o.key, "label").to_owned(),
@@ -3807,7 +3805,7 @@ fn view(s: &State) -> View {
             let running = crate::panels::f1::base::console::current() == crate::panels::f1::base::console::Console::SeriesS;
             let mut notes = vec![t("look.console.next").to_owned()];
             if menu::console_fixed() {
-                notes.push(t("look.console.cli").to_owned());
+                notes.push(warning(t("look.console.cli").to_owned()));
             }
             notes.push(format!("\t{}", crate::panels::f1::base::core::i18n::format("menu.status.this_run", &[&console_name(running)])));
             (
@@ -3834,17 +3832,17 @@ fn view(s: &State) -> View {
             options.extend((0..opt.def.choices.len()).map(|i| (with_size(s, opt, Some(i), opt.display_text(Some(i))), opt.wanted == Some(i))));
             let mut notes = Vec::new();
             if opt.def.key == "upscaler" {
-                notes.push("Select DLSS and use the DLSS 5 tab for optional neural rendering.".to_owned());
+                notes.push(format!("\t{}", say("Select DLSS and use the DLSS 5 tab for optional neural rendering.")));
             }
             if matches!(opt.def.key, "scaling_mode" | "upscaler_mode") {
                 let (w, h) = output_size(s);
                 notes.push(crate::panels::f1::base::core::i18n::format("look.res.output", &[&format!("{w} × {h}")]));
                 if unused(s, opt) {
-                    notes.push(t(if opt.def.key == "scaling_mode" { "look.res.unused_upscaler" } else { "look.res.needs_upscaler" }).to_owned());
+                    notes.push(warning(t(if opt.def.key == "scaling_mode" { "look.res.unused_upscaler" } else { "look.res.needs_upscaler" }).to_owned()));
                 }
             }
             match (&opt.env, opt.def.env) {
-                (Some((text, _)), Some(var)) => notes.push(crate::panels::f1::base::core::i18n::format("menu.effect.env", &[&var, text])),
+                (Some((text, _)), Some(var)) => notes.push(warning(crate::panels::f1::base::core::i18n::format("menu.effect.env", &[&var, text]))),
                 _ => {
                     let when = opt.when(s.live);
                     let soon = matches!(when, When::Now | When::Reset);
@@ -3853,7 +3851,7 @@ fn view(s: &State) -> View {
                     } else {
                         super::ours_status(opt.def.target)
                     };
-                    // A line after a tab: plain help under the pink note, in white.
+                    // A line after a tab: more on it, quieter.
                     notes.push(format!("{}\t{running}", super::file::when_localized(when)));
                 }
             }
@@ -3863,7 +3861,7 @@ fn view(s: &State) -> View {
                 notes.push(format!("	{}", t(key)));
             }
             if !s.live && opt.def.target.in_block() {
-                notes.push(t("menu.status.no_hooks").to_owned());
+                notes.push(warning(t("menu.status.no_hooks").to_owned()));
             }
             (menu::setting_label(opt.def).to_owned(), menu::setting_about(opt.def).to_owned(), options, notes)
         }
@@ -3907,60 +3905,60 @@ fn view(s: &State) -> View {
                 t_.name != QUICK && t_.name != SEARCH && t_.sections.iter().any(|sec| sec.items.contains(&item))
             })
         {
-            row.push((upper(t(home.name), chinese), dmenu::Mark::Quiet));
+            row.push((capital(t(home.name)), dmenu::Mark::Quiet));
         }
         match item {
-            Item::Opt(o) if s.opts[o].def.page == Page::Untested => row.push((upper(t("look.tag.untested"), chinese), dmenu::Mark::Quiet)),
+            Item::Opt(o) if s.opts[o].def.page == Page::Untested => row.push((capital(t("look.tag.untested")), dmenu::Mark::Quiet)),
             // (Why is said below the row once it is picked.)
             Item::Opt(o) if s.opts[o].def.key == "frame_generation" && s.live && crate::render::generate::is_missing() => {
-                row.push((upper(t("look.tag.no_frames"), chinese), dmenu::Mark::Warn))
+                row.push((capital(t("look.tag.no_frames")), dmenu::Mark::Warn))
             }
-            Item::Bind(i) if menu::rebinding(s) == Some(i) => row.push((upper(t("look.tag.listening"), chinese), dmenu::Mark::Info)),
+            Item::Bind(i) if menu::rebinding(s) == Some(i) => row.push((capital(t("look.tag.listening")), dmenu::Mark::Info)),
             Item::Trainer(i) if s.menu.look.capture.as_ref().is_some_and(|c| c.option == i) => {
-                row.push((upper(t("trainer.hotkey.tag"), chinese), dmenu::Mark::Info))
+                row.push((capital(t("trainer.hotkey.tag")), dmenu::Mark::Info))
             }
             // Its hotkey slot: what is bound, or SET HOTKEY (a click on it, as Triangle / Y).
             Item::Trainer(i) => match hotkey_shown(i, playstation) {
                 // SET HOTKEY on the row picked only; a hotkey bound on every row.
                 h if h.is_empty() => {
                     if line == picked {
-                        row.push((upper(t("look.foot.set_hotkey"), chinese), dmenu::Mark::Info));
+                        row.push((capital(t("look.foot.set_hotkey")), dmenu::Mark::Info));
                     }
                 }
                 h => row.push((h, dmenu::Mark::Quiet)),
             },
             Item::TrainerVehicle(c) => {
                 if let Some(stage) = super::trainer::spawn_stage_of(c) {
-                    row.push((upper(t(stage), chinese), dmenu::Mark::Info));
+                    row.push((capital(t(stage)), dmenu::Mark::Info));
                 }
             }
-            Item::PadFind if s.menu.look.finding.is_some() => row.push((upper(t("look.padbind.find.tag"), chinese), dmenu::Mark::Info)),
+            Item::PadFind if s.menu.look.finding.is_some() => row.push((capital(t("look.padbind.find.tag")), dmenu::Mark::Info)),
             Item::Bind(i) if bound[i] != unbound => {
                 let clash = (0..bound.len()).find(|&j| {
                     j != i && bound[j] == bound[i] && mouse::CONTROLS[j].default_text != mouse::CONTROLS[i].default_text
                 });
                 if let Some(j) = clash {
                     let other = t(&mouse::name_key(mouse::CONTROLS[j].key)).to_owned();
-                    row.push((upper(&crate::panels::f1::base::core::i18n::format("look.tag.same_key", &[&other]), chinese), dmenu::Mark::Bad));
+                    row.push((capital(&crate::panels::f1::base::core::i18n::format("look.tag.same_key", &[&other])), dmenu::Mark::Bad));
                 }
             }
             _ => {}
         }
         if matches!(lines.get(line), Some(Line::Row { pending: true, .. })) {
-            row.push((upper(t("look.tag.restart"), chinese), dmenu::Mark::Warn));
+            row.push((capital(t("look.tag.restart")), dmenu::Mark::Warn));
         }
         if s.menu.look.studio.initial.iter().find(|(i,_)|*i==item)
             .is_some_and(|val| !s.menu.look.studio.last.contains(val)) {
-            row.push(("Changed".into(),dmenu::Mark::Info));
+            row.push((say("Changed").into_owned(),dmenu::Mark::Info));
         }
         if let Item::Opt(o)=item {
             let impact=match s.opts[o].def.key {
-                "resolution"|"upscaler_mode"|"scaling_mode"|"reflection_quality"=>Some("High"),
-                "texture_detail"|"sharper_textures"|"motion_blur"|"frame_generation"=>Some("Medium"),
-                "exposure"|"color_temperature"|"gamma"|"upscaler_sharpening"=>Some("Low"),
+                "resolution"|"upscaler_mode"|"scaling_mode"|"reflection_quality"=>Some("High cost"),
+                "texture_detail"|"sharper_textures"|"motion_blur"|"frame_generation"=>Some("Medium cost"),
+                "exposure"|"color_temperature"|"gamma"|"upscaler_sharpening"=>Some("Low cost"),
                 _=>None,
             };
-            if let Some(cost)=impact {row.push((format!("{cost} cost"),dmenu::Mark::Quiet));}
+            if let Some(cost)=impact {row.push((say(cost).into_owned(),dmenu::Mark::Quiet));}
         }
         tags[line] = row;
     }
@@ -3999,17 +3997,17 @@ fn view(s: &State) -> View {
         tags,
         quick,
         search: s.menu.look.search.clone(),
-        live: live_card(chinese),
-        waiting: waiting_card(s, &tabs, chinese),
-        bar: Some(action_bar(s, chinese)),
+        live: live_card(),
+        waiting: waiting_card(s, &tabs),
+        bar: Some(action_bar(s)),
         text_box: text_box_view(s),
         hover_tab: s.menu.look.hover_tab,
         top: s.menu.look.top.filter(|&(t, ..)| t == tab).map(|(_, top, free)| (top, free)),
-        chinese,
-        title: "DARNER".to_owned(),
+        title: "AIZEN".to_owned(),
         tabs: tabs.iter().map(|page| {
             let key = match page.name {
-                QUICK => "look.section.quick",
+                // (Among the many tabs of the expert view there is no room for more than a word.)
+                QUICK if !s.menu.look.expert => "look.section.quick",
                 "look.tab.picture" if !s.menu.look.expert => "look.simple.graphics",
                 "look.tab.display" if !s.menu.look.expert => "look.simple.interface",
                 "look.tab.advanced" if !s.menu.look.expert => "look.simple.advanced",
@@ -4026,7 +4024,7 @@ fn view(s: &State) -> View {
             None if s.menu.look.bar.is_some() => usize::MAX,
             None => picked,
         },
-        help_title: upper(&help_title, chinese || !s.menu.look.expert),
+        help_title: capital(&help_title),
         help_text,
         options,
         choosing: s.menu.look.choosing,
@@ -4042,21 +4040,21 @@ fn view(s: &State) -> View {
         text: text_size(s).2,
         words: Words {
             buttons: [
-                (upper(t(if tabs[tab].name == TRAINER { "look.foot.set_hotkey" } else { "look.foot.reset_all" }), chinese), 'Y'),
-                (upper(t("look.foot.reset_default"), chinese), 'X'),
-                (upper(t("look.foot.switch_tab"), chinese), 'T'),
-                (upper(t("look.foot.select"), chinese), 'A'),
-                (upper(t("look.foot.back"), chinese), 'B'),
+                (capital(t(if tabs[tab].name == TRAINER { "look.foot.set_hotkey" } else { "look.foot.reset_all" })), 'Y'),
+                (capital(t("look.foot.reset_default")), 'X'),
+                (capital(t("look.foot.switch_tab")), 'T'),
+                (capital(t("look.foot.select")), 'A'),
+                (capital(t("look.foot.back")), 'B'),
             ],
-            reset_title: upper(t(if s.menu.look.ask_tempt { "trainer.tempt.ask_title" } else { "look.reset.title" }), chinese),
+            reset_title: capital(t(if s.menu.look.ask_tempt { "trainer.tempt.ask_title" } else { "look.reset.title" })),
             reset_text: t(if s.menu.look.ask_tempt { "trainer.tempt.ask_text" } else { "look.reset.text" }).to_owned(),
-            yes: upper(t("look.reset.yes"), chinese),
-            no: upper(t("look.reset.no"), chinese),
+            yes: capital(t("look.reset.yes")),
+            no: capital(t("look.reset.no")),
         },
     };
     // IMPORT SAVE's or AUTO-DETECT's list in place of the tab's rows (Darner's lists).
     if let Some(list) = super::tools::list_view(s) {
-        view.lines = std::iter::once(Line::Heading(upper(&list.title, chinese)))
+        view.lines = std::iter::once(Line::Heading(capital(&list.title)))
             .chain(list.rows.into_iter().map(|(label, value)| Line::Row {
                 label,
                 values: vec![value.clone()],
@@ -4067,7 +4065,7 @@ fn view(s: &State) -> View {
             }))
             .collect();
         view.picked = list.picked + 1;
-        view.help_title = upper(&list.about_title, chinese);
+        view.help_title = capital(&list.about_title);
         view.help_text = list.about;
         view.options = Vec::new();
         view.notes = Vec::new();
@@ -4097,8 +4095,8 @@ fn view(s: &State) -> View {
             dmenu::Hit::Bar(BarSpot::Menu(_)) => ("Profile", "Switch to another player profile, or add one. Each profile has its own saves and settings."),
             _ => ("Save changes", "Save current settings. Some changes require a restart."),
         };
-        view.help_title = name.into();
-        view.help_text = help.into();
+        view.help_title = say(name).into_owned();
+        view.help_text = say(help).into_owned();
         view.options.clear();
         view.notes.clear();
         view.preview = false;
@@ -4127,7 +4125,7 @@ fn memory_full(used: u64, budget: u64, later: u64) -> bool {
 }
 
 /// What the game runs at now, for the card beside the values.
-fn live_card(chinese: bool) -> Option<dmenu::Live> {
+fn live_card() -> Option<dmenu::Live> {
     let (rates, busy, memory) = crate::panels::f1::base::gpu::overlay::perf::live();
     if rates.is_none() && memory.is_none() {
         return None;
@@ -4144,7 +4142,7 @@ fn live_card(chinese: bool) -> Option<dmenu::Live> {
         memory_line.push_str(&crate::panels::f1::base::core::i18n::format("look.live.heap", &[&format!("{mb} MiB")]));
     }
     Some(dmenu::Live {
-        title: upper(t("look.live.title"), chinese),
+        title: capital(t("look.live.title")),
         figure: rates.map_or_else(|| "--".to_owned(), |r| format!("{:.0}", r.fps)),
         line,
         memory: memory.filter(|&(_, budget)| budget > 0).map(|(used, budget)| used as f32 / budget as f32),
@@ -4154,7 +4152,7 @@ fn live_card(chinese: bool) -> Option<dmenu::Live> {
 }
 
 /// The rows changed that wait for a restart, in every tab, for the card beside the values.
-fn waiting_card(s: &State, tabs: &[Tab], chinese: bool) -> Option<dmenu::Waiting> {
+fn waiting_card(s: &State, tabs: &[Tab]) -> Option<dmenu::Waiting> {
     let mut rows: Vec<String> = Vec::new();
     let mut seen: Vec<Item> = Vec::new();
     for item in tabs.iter().flat_map(|t_| t_.sections.iter()).flat_map(|sec| sec.items.iter().copied()) {
@@ -4186,7 +4184,7 @@ fn waiting_card(s: &State, tabs: &[Tab], chinese: bool) -> Option<dmenu::Waiting
         return None;
     }
     Some(dmenu::Waiting {
-        title: upper(t("look.waiting.title"), chinese),
+        title: capital(t("look.waiting.title")),
         rows,
         how: t("look.waiting.how").to_owned(),
     })
@@ -4282,9 +4280,8 @@ pub(super) fn open_from_pause(s: &mut State) {
 /// Shows the menu as it stands in the new look, from the next present on.
 /// False if it cannot be (the caller shows the classic panel).
 pub(super) fn show(s: &State) -> bool {
-    /// The layout last tried and when: it is tried again when it changes, else once a second. Tried
-    /// at every step it was a second painting, on the thread that reads the keys.
-    static TRIED: std::sync::Mutex<Option<((bool, u32, u32), std::time::Instant)>> = std::sync::Mutex::new(None);
+    // Probe once per layout. Periodic trial paints used to evict the full-size artwork on the input thread.
+    static TRIED: std::sync::Mutex<Option<(bool, u32, u32)>> = std::sync::Mutex::new(None);
     if s.opts.is_empty() {
         return false;
     }
@@ -4295,12 +4292,12 @@ pub(super) fn show(s: &State) -> bool {
     // `fits`, not `paint`: the trial must not move where clicks land.
     let layout = (v.dock, v.scale, v.text.to_bits());
     let mut tried = TRIED.lock().unwrap_or_else(|e| e.into_inner());
-    if !tried.is_some_and(|(was, at)| was == layout && at.elapsed() < std::time::Duration::from_secs(1)) {
+    if *tried != Some(layout) {
         *tried = None;
         if !dmenu::fits(&darner_view(&v), PROBE.0, PROBE.1) {
             return false;
         }
-        *tried = Some((layout, std::time::Instant::now()));
+        *tried = Some(layout);
     }
     drop(tried);
     crate::panels::f1::base::gpu::overlay::show_painted(Arc::new(move |w, h| paint(&v, w, h)));
@@ -4311,9 +4308,62 @@ pub(super) fn show(s: &State) -> bool {
 
 /// The keys a foot word stands for: on the keyboard, and on a pad (the words' order:
 /// reset all, reset to default, switch tab, select, back).
-const KEYBOARD_KEYS: [&str; 5] = ["F", "SPACE", "Q/E", "ENTER", "ESC"];
+const KEYBOARD_KEYS: [&str; 5] = ["F", "Space", "Q/E", "Enter", "Esc"];
 const PAD_KEYS: [&str; 5] = ["Y", "X", "LB/RB", "A", "B"];
-const PLAYSTATION_KEYS: [&str; 5] = ["TRIANGLE", "SQUARE", "L1/R1", "CROSS", "CIRCLE"];
+const PLAYSTATION_KEYS: [&str; 5] = ["Triangle", "Square", "L1/R1", "Cross", "Circle"];
+
+/// Where `value` lies among `values`, 0 to 1, when they are a scale (the row is drawn with a slider): three or more numbers in rising
+/// order, each with or without its unit ("60 FPS", "1.5x"), the first perhaps a word ("Off"). Sizes ("1920x1080") are no scale.
+fn on_scale(value: &str, values: &[String]) -> Option<f32> {
+    let number = |text: &str| {
+        let end = text.find(|ch: char| !(ch.is_ascii_digit() || matches!(ch, '.' | '-' | '+'))).unwrap_or(text.len());
+        if text[end..].contains(|ch: char| ch.is_ascii_digit()) { None } else { text[..end].parse::<f32>().ok() }
+    };
+    let at = values.iter().position(|x| x == value)?;
+    let numbers: Vec<f32> = values.iter().skip(1).map(|x| number(x)).collect::<Option<_>>()?;
+    // (A word at its head lies where the number it stands for does ("Default (100%)"), at the start if it means none of it, else nowhere: "Auto".)
+    if at == 0 && number(value).is_none() && !["off", t("menu.choice.off")].iter().any(|off| value.eq_ignore_ascii_case(off)) {
+        let usual = number(value.strip_suffix(')')?.rsplit_once('(')?.1)?;
+        let place = numbers.iter().position(|&x| x == usual)?;
+        return Some((place + 1) as f32 / numbers.len() as f32);
+    }
+    let rising = numbers.len() >= 2 && numbers.windows(2).all(|pair| pair[0] < pair[1]) && number(&values[0]).is_none_or(|first| first < numbers[0]);
+    rising.then(|| at as f32 / numbers.len() as f32)
+}
+
+/// A note that says why a row does not do what it says: the panel writes it in the warning's colour (`dmenu`, the description).
+fn warning(note: String) -> String {
+    format!("!{note}")
+}
+
+/// A value as it is shown: the settings' own words ("off", "hardware", "dlss") begin with a capital, and a name of letters alone is one. Those
+/// that come in English are said in the language shown, also in the brackets of a default.
+fn shown_value(value: &str) -> String {
+    match value {
+        "Off" => return capital(t("menu.choice.off")),
+        "On" => return capital(t("menu.choice.on")),
+        _ => {}
+    }
+    if let Some((word, usual)) = value.strip_suffix(')').and_then(|v| v.split_once(" (")) {
+        return format!("{} ({})", capital(&say(word)), upscaler_named(&say(usual)).unwrap_or_else(|| say(usual).into_owned()));
+    }
+    let value = say(value);
+    upscaler_named(&value).unwrap_or_else(|| capital(&value))
+}
+
+/// A value that begins with an upscaler's name, with that name as it is written.
+fn upscaler_named(value: &str) -> Option<String> {
+    let (word, rest) = value.split_at(value.find(|ch: char| !ch.is_ascii_alphanumeric()).unwrap_or(value.len()));
+    match word {
+        "dlss" => Some(format!("DLSS{rest}")),
+        "fsr" => Some(format!("FSR{rest}")),
+        "ditto" => Some(format!("Ditto{rest}")),
+        "dittosr" => Some(format!("DittoSR{rest}")),
+        "xess" => Some(format!("XeSS{rest}")),
+        "mvfg" => Some(format!("MVFG{rest}")),
+        _ => None,
+    }
+}
 
 /// The menu as Darner draws it (`crate::panels::f1::base::gpu::overlay::dmenu`): the look's view in its terms.
 fn darner_view(v: &View) -> dmenu::MenuView {
@@ -4339,11 +4389,11 @@ fn darner_view(v: &View) -> dmenu::MenuView {
                 let place = (v.expert && toggle.is_none() && values.len() >= 2)
                     .then(|| values.iter().position(|x| x == value).map(|i| (i + 1, values.len())))
                     .flatten();
-                let label = if !v.expert || v.chinese { label.clone() } else { label.to_uppercase() };
-                let value = if !v.expert || v.chinese { value.clone() } else { value.to_uppercase() };
+                let slide = toggle.is_none().then(|| on_scale(value, values)).flatten();
+                let (label, value) = (label.clone(), shown_value(value));
                 let tags = v.tags.get(n).cloned().unwrap_or_default();
                 let kind = v.kinds.get(n).copied().unwrap_or_default();
-                dmenu::MenuRow::Setting { label, value, tone, toggle, place, pending: *pending, dim: *dim, tags, kind }
+                dmenu::MenuRow::Setting { label, value, tone, toggle, place, pending: *pending, dim: *dim, tags, kind, slide }
             }
         })
         .collect();
@@ -4353,7 +4403,8 @@ fn darner_view(v: &View) -> dmenu::MenuView {
         PAD_KEYS
     } else {
         KEYBOARD_KEYS
-    };
+    }
+    .map(say);
     // The keys in the boxes at either end of the tabs.
     let (prev_key, next_key) = match keys[2].split_once('/') {
         Some((a, b)) => (a.to_owned(), b.to_owned()),
@@ -4364,18 +4415,18 @@ fn darner_view(v: &View) -> dmenu::MenuView {
         .words
         .buttons
         .iter()
-        .zip(keys)
+        .zip(&keys)
         .enumerate()
         .filter(|&(n, _)| n != 2)
         .rev()
         .map(|(_, ((word, _), key))| format!("{key} {word}"))
         .collect::<Vec<_>>()
         .join("   ");
-    let hint=if v.pad && v.tab==0 && v.presets.is_some() {format!("{} Tools   {} Select   {} Back",keys[0],keys[3],keys[4])} else {hint};
+    let hint=if v.pad && v.tab==0 && v.presets.is_some() {format!("{} {}   {} {}   {} {}",keys[0],say("Tools"),keys[3],say("Select"),keys[4],say("Back"))} else {hint};
     let notes = v.notes.clone();
     dmenu::MenuView {
         tools_key: if v.playstation { "Create" } else if v.pad { "View" } else { "T" },
-        tools_label: if v.pad { "Expert mode" } else { "Tools" },
+        tools_label: say(if v.pad { "Expert mode" } else { "Tools" }).into_owned(),
         shortcut:v.shortcut,phase:v.phase,preview:v.preview,
         scale: if v.scale<80 {100}else{v.scale},graph:v.graph.clone(),compact:v.compact,dock:v.dock,dock_right:v.dock_right,
         expert: v.expert,
@@ -4387,8 +4438,7 @@ fn darner_view(v: &View) -> dmenu::MenuView {
         // The search's results are a tab of their own, not drawn in the strip.
         tabs: {
             let names = if v.search.is_some() { v.tabs[..v.tabs.len().saturating_sub(1)].to_vec() } else { v.tabs.clone() };
-            // The column's tab titles in capitals, easier to read at a glance (anth_iv, 12-17).
-            if v.dock { names.iter().map(|n| n.to_uppercase()).collect() } else { names }
+            names
         },
         tab: v.tab,
         hover_tab: v.hover_tab,
@@ -4397,7 +4447,7 @@ fn darner_view(v: &View) -> dmenu::MenuView {
         picked: v.picked,
         about_title: v.help_title.clone(),
         about: v.help_text.clone(),
-        values: v.options.clone(),
+        values: v.options.iter().map(|(value, now)| (shown_value(value), *now)).collect(),
         choosing: v.choosing,
         notes,
         note: v.foot_note.clone().unwrap_or_default(),

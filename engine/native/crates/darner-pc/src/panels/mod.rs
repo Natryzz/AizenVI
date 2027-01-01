@@ -9,6 +9,7 @@ mod f1;
 pub(crate) use f1::{benchmark_goes_on, menu_says, picture_settings, set_by_rows};
 pub(crate) use f1::base::folders::home as darner_folder;
 pub(crate) use f1::base::rig::{on_wine, windows_build};
+mod dashboard;
 mod figures;
 mod limits;
 mod load;
@@ -18,7 +19,9 @@ mod overlay;
 pub(crate) use overlay::temps::for_the_log as card_in_the_log;
 mod page;
 mod paint;
+mod theme;
 pub(crate) mod waiting;
+mod words;
 
 /// The sizes of the driver's shader heap there are to choose from, in MiB (512: what the driver has where nothing is set).
 pub(crate) const HEAP_SIZES: [u32; 4] = [512, 768, 1024, 2048];
@@ -32,7 +35,7 @@ use darner_input::{Asked, mnk, pad};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, MAPVK_VSC_TO_VK_EX, MapVirtualKeyW, VK_CONTROL};
 use windows_sys::Win32::Foundation::{HWND, RECT};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetClientRect, HTCLIENT, IDC_ARROW, LoadCursorW, SetCursor, WM_CHAR, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_MOUSEWHEEL, WM_SETCURSOR, WM_SYSCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    GetClientRect, HTCLIENT, IDC_ARROW, LoadCursorW, SetCursor, WM_CHAR, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_SETCURSOR, WM_SYSCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP,
 };
 
 use crate::{bug_bundle, render, rows, screenshot, settings};
@@ -58,6 +61,7 @@ pub(crate) struct Pane {
     pub(crate) texels: Vec<u32>,
 }
 
+static POINTER_PENDING: AtomicBool = AtomicBool::new(false);
 /// The menu is open, or what closed it is still held.
 static OPEN: AtomicBool = AtomicBool::new(false);
 /// How much there is of the figures: none, how fast the game runs, all.
@@ -71,6 +75,7 @@ static THREAD: OnceLock<Sender<Event>> = OnceLock::new();
 
 /// What the thread hears of.
 enum Event {
+    Pointer(Instant),
     /// The menu was opened or closed, there are more or fewer figures, or the picture has another size.
     Changed,
     /// A key went down or up.
@@ -160,7 +165,12 @@ pub(crate) fn page_changed() {
 }
 
 fn more_figures() {
-    FIGURES.store(overlay::next_size(FIGURES.load(Relaxed)), Relaxed);
+    let line = rows::fps_line();
+    let (panel, show) = dashboard::next(FIGURES.load(Relaxed), line);
+    FIGURES.store(panel, Relaxed);
+    if show != line {
+        rows::turn_fps_line();
+    }
     tell(Event::Changed);
 }
 
@@ -355,7 +365,12 @@ pub(crate) fn pointer(window: HWND, message: u32, wparam: usize, lparam: isize) 
             }
         }
         WM_MOUSEWHEEL => mouse::wheel(i32::from((wparam >> 16) as u16 as i16)),
-        _ => {}
+        WM_MOUSEMOVE => {}
+        _ => return,
+    }
+    // Queue one wakeup, even when the mouse reports faster than we can paint.
+    if !POINTER_PENDING.swap(true, AcqRel) {
+        tell(Event::Pointer(Instant::now()));
     }
 }
 
@@ -478,6 +493,7 @@ impl Panels {
     const FIGURES: Duration = overlay::EVERY;
 
     fn run(mut self, heard: &Receiver<Event>) {
+        let mut last_report = Instant::now();
         loop {
             let look = if open() { Self::OPEN } else { Self::CLOSED };
             let next = self.next.into_iter().chain(self.notices.until()).min();
@@ -488,7 +504,22 @@ impl Panels {
                 Err(RecvTimeoutError::Timeout) => None,
                 Err(RecvTimeoutError::Disconnected) => return,
             };
-            self.turn(event, Instant::now());
+            let pointer = match &event {
+                Some(Event::Pointer(at)) => {
+                    POINTER_PENDING.store(false, Release);
+                    Some(*at)
+                }
+                _ => None,
+            };
+            let started = Instant::now();
+            self.turn(event, started);
+            if let Some(at) = pointer {
+                let total = at.elapsed().as_millis();
+                if total >= 25 && last_report.elapsed() >= Duration::from_secs(2) {
+                    tracing::info!("F10 pointer: {} ms queue, {} ms panel work", started.duration_since(at).as_millis(), started.elapsed().as_millis());
+                    last_report = Instant::now();
+                }
+            }
         }
     }
 
@@ -558,14 +589,14 @@ impl Panels {
         if !limits {
             self.painted[3] = None;
         }
-        if figures < overlay::MEDIUM && !limits {
+        if figures != overlay::ALL && !limits {
             self.load = None;
         }
         if figures == 0 && !limits && !rate {
             self.next = None;
         } else if figures_due {
             self.next = Some(now + Self::FIGURES);
-            let more = figures >= overlay::MEDIUM;
+            let more = figures == overlay::ALL;
             let mut numbers = Figures::of_frames(&render::frames::last_minute());
             numbers.shown = render::frames::with_generated();
             numbers.less = render::streamline::less();
@@ -578,7 +609,7 @@ impl Panels {
             let [place, other] = if settings::panel_left() { [Place::Left, Place::Right] } else { [Place::Right, Place::Left] };
             if figures > 0 {
                 // (The plain panel stands in where Darner's cannot be painted.)
-                let own = self.overlay.pane(&numbers, figures, picture, now);
+                let own = self.overlay.pane(&numbers, more, picture, now);
                 self.painted[1] = own.or_else(|| self.paint(&numbers.page(more), settings::panel_scale(), place));
             }
             if limits {

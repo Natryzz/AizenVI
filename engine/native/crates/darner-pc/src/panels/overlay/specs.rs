@@ -5,6 +5,7 @@ use windows_sys::Win32::System::Performance::*;
 use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW};
 use windows_sys::Win32::System::SystemInformation::{GetSystemFirmwareTable, RSMB};
 
+use super::super::words::say;
 use crate::render;
 
 /// What does not change.
@@ -187,11 +188,11 @@ pub(super) fn lines(memory: u64) -> Vec<String> {
         (None, usual) => format!("base {usual:.2} GHz  "),
     };
     let sticks = match f.memory {
-        Some((0, n)) => format!("  {n} sticks"),
-        Some((fast, n)) => format!("  {fast} MT/s  {n} sticks"),
+        Some((0, n)) => format!("  {n} {}", say("sticks")),
+        Some((fast, n)) => format!("  {fast} MT/s  {n} {}", say("sticks")),
         None => String::new(),
     };
-    let mut lines = vec![format!("CPU {}", f.processor), format!("CPU {clock}{} threads", f.threads), format!("RAM {:.0} GB{sticks}", gigabytes(memory))];
+    let mut lines = vec![format!("CPU {}", f.processor), format!("CPU {clock}{} {}", f.threads, say("threads")), format!("RAM {:.0} GB{sticks}", gigabytes(memory))];
     lines.extend(render::card_name().map(|name| format!("GPU {}  {:.0} GB", card(&name), gigabytes(render::card_memory()))));
     lines
 }

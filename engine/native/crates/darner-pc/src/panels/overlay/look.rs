@@ -3,7 +3,6 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::super::page::Colour;
-use super::draw::{Ground, theme};
 
 /// The parts of the whole panel that can be left out, by their variables and the menu's names; whether they are there if nothing is said.
 const PARTS: [(&str, &str, bool); 10] = [
@@ -44,11 +43,11 @@ const OTHERS: [(&str, &str); 6] = [
     ("DARNER_UI_PCT", "ui_pct"),
 ];
 
-/// The colours of the ground at its corners (top left, top right, bottom left, bottom right); the first is the usual one, the menu's.
-const COLOURS: [(&str, [Colour; 4]); 11] = [
-    ("darner", [theme::BG, theme::BG_FAR, theme::BG, theme::BG_FAR]),
-    ("black", [[0, 0, 0], [22, 22, 26], [0, 0, 0], [8, 8, 10]]),
-    ("plum", [[90, 46, 99], [146, 77, 138], [69, 36, 86], [91, 37, 101]]),
+/// HUD gradients, ordered top left, top right, bottom left, bottom right.
+const PLUM: usize = 1;
+const COLOURS: [(&str, [Colour; 4]); 10] = [
+    ("black", [[14, 34, 59], [9, 23, 39], [9, 23, 39], [5, 12, 22]]),
+    ("plum", [[74, 43, 81], [135, 70, 121], [41, 25, 52], [75, 39, 79]]),
     ("graphite", [[38, 40, 44], [62, 65, 70], [30, 32, 35], [44, 46, 50]]),
     ("navy", [[14, 24, 58], [32, 52, 104], [10, 18, 44], [18, 30, 70]]),
     ("petrol", [[8, 50, 60], [18, 88, 100], [6, 38, 46], [10, 58, 68]]),
@@ -63,9 +62,9 @@ const COLOURS: [(&str, [Colour; 4]); 11] = [
 pub(super) struct Look {
     /// Whether they are on the right side, and at the bottom; none: `panel_side` of the settings says the side.
     pub(super) corner: Option<[bool; 2]>,
-    /// How much of the ground covers (0 to 1), and how much one sees through that of the whole one if it has a say of its own.
+    /// How strong the small one's shade is, and how much one sees through the ground of the whole one (0 to 1).
     pub(super) opacity: f32,
-    pub(super) see: Option<f32>,
+    pub(super) see: f32,
     colour: usize,
     /// The small one says more than how fast it is.
     pub(super) detail: bool,
@@ -74,9 +73,15 @@ pub(super) struct Look {
     parts: [bool; PARTS.len()],
 }
 
+/// How strong the small one's shade is for what the player chose (`panel_opacity`, 0 to 1): none for none and all for all, and between them more
+/// than was asked, so that what stands on it can be read over a bright picture too (72 % for the usual half).
+pub(super) fn strength(opacity: f32) -> f32 {
+    1.0 - (1.0 - opacity.clamp(0.0, 1.0)).powf(1.85)
+}
+
 impl Default for Look {
     fn default() -> Look {
-        Look { corner: None, opacity: 0.75, see: None, colour: 0, detail: true, percent: None, parts: PARTS.map(|p| p.2) }
+        Look { corner: None, opacity: 0.5, see: 0.0, colour: PLUM, detail: true, percent: None, parts: PARTS.map(|p| p.2) }
     }
 }
 
@@ -93,7 +98,7 @@ impl Look {
     }
 
     /// An option by the menu's name for it; what is no value of it is its usual one. `false`: it is none of these.
-    fn set(&mut self, key: &str, value: &str) -> bool {
+    pub(super) fn set(&mut self, key: &str, value: &str) -> bool {
         let (value, usual) = (value.trim(), Look::default());
         let part = || value.trim_end_matches('%').parse::<f32>().ok().map(|n| n.clamp(0.0, 100.0) / 100.0);
         let off = matches!(value, "0" | "off" | "false" | "hidden");
@@ -108,9 +113,9 @@ impl Look {
                 }
             }
             "panel_opacity" => self.opacity = part().unwrap_or(usual.opacity),
-            "panel_color" => self.colour = COLOURS.iter().position(|c| c.0 == value).unwrap_or(0),
+            "panel_color" => self.colour = COLOURS.iter().position(|c| c.0 == value).unwrap_or(PLUM),
             "panel_small_detail" => self.detail = !off,
-            "stats_see" => self.see = part(),
+            "stats_see" => self.see = part().unwrap_or(usual.see),
             "ui_pct" => self.percent = value.parse().ok().filter(|&n| n >= 50).map(|n: u32| n.min(400)),
             _ => match PARTS.iter().position(|p| p.1 == key) {
                 Some(i) => self.parts[i] = if value.is_empty() { PARTS[i].2 } else { !off },
@@ -124,16 +129,8 @@ impl Look {
         self.parts[part as usize]
     }
 
-    /// The ground of every size but the whole one.
-    pub(super) fn ground(&self) -> Ground {
-        // (Some are light: words have to be read on them.)
-        let dark = |c: u8| if self.colour > 1 { (u16::from(c) * 3 / 5) as u8 } else { c };
-        Ground { colours: COLOURS[self.colour].1.map(|colour| colour.map(dark)), covers: self.opacity }
-    }
-
-    /// That of the whole one.
-    pub(super) fn whole_ground(&self) -> Ground {
-        Ground { covers: self.see.map_or(self.opacity, |see| 1.0 - see), ..self.ground() }
+    pub(super) fn colours(&self) -> &'static [Colour; 4] {
+        &COLOURS[self.colour].1
     }
 }
 
@@ -165,18 +162,21 @@ mod tests {
     #[test]
     fn options_come_from_the_start_and_from_the_menu() {
         assert_eq!(Look::of(|_| None), Look::default());
-        let says = [("DARNER_PANEL_CORNER", "bottom-right"), ("DARNER_PANEL_OPACITY", "100"), ("DARNER_PANEL_GRAPHS", "0"), ("DARNER_PANEL_COST", "1"), ("DARNER_UI_PCT", "20")];
+        let says = [("DARNER_PANEL_CORNER", "bottom-right"), ("DARNER_PANEL_OPACITY", "75"), ("DARNER_PANEL_GRAPHS", "0"), ("DARNER_PANEL_COST", "1"), ("DARNER_UI_PCT", "20")];
         let mut look = Look::of(|name| says.iter().find(|s| s.0 == name).map(|s| s.1.to_owned()));
-        assert_eq!((look.corner, look.opacity, look.percent), (Some([true, true]), 1.0, None));
+        assert_eq!((look.corner, look.opacity, look.percent), (Some([true, true]), 0.75, None));
         assert!(!look.has(Part::Graphs) && look.has(Part::Cost) && look.has(Part::Fps));
         assert!(look.set("panel_color", "navy") && look.set("stats_see", "25%") && look.set("stats_graphs", "1") && look.set("panel_opacity", "much"));
-        assert_eq!((look.ground().colours[0], look.see, look.has(Part::Graphs), look.opacity), ([8, 14, 34], Some(0.25), true, 0.75));
-        assert_eq!((look.ground().covers, look.whole_ground().covers), (0.75, 0.75));
-        assert!(look.set("panel_opacity", "100") && look.set("stats_see", ""));
-        assert_eq!(look.whole_ground().covers, 1.0, "what is said of all counts for the whole one too");
-        // Nothing said: both grounds are the menu's, and one sees through both alike.
-        assert_eq!((Look::default().ground(), Look::default().ground().colours[0]), (Look::default().whole_ground(), theme::BG));
+        assert_eq!((look.colours()[0], look.see, look.has(Part::Graphs), look.opacity), ([14, 24, 58], 0.25, true, 0.5));
         assert!(!look.set("vignette", "off"));
+        assert!(look.set("panel_color", "pink"));
+        assert_eq!(Look::default().colours(), &COLOURS[PLUM].1);
+        assert_eq!(look.colours(), Look::default().colours());
+        assert!(look.set("panel_color", "black"));
+        assert_eq!(look.colours(), &COLOURS[0].1);
+        // The shade is never weaker than was asked for.
+        assert_eq!([strength(0.0), strength(1.0)], [0.0, 1.0]);
+        assert!([0.25, 0.5, 0.75].iter().all(|&asked| strength(asked) > asked) && (0.7..0.75).contains(&strength(0.5)));
         // Each part is where its name says.
         assert_eq!([Part::Fps, Part::Specs, Part::Cost].map(|p| PARTS[p as usize].1), ["stats_fps", "stats_specs", "stats_cost"]);
     }

@@ -356,7 +356,7 @@ pub fn renamed_key(key: &str) -> Option<&'static str> {
 /// presentation decides on this host (adapter and output, the other
 /// resolutions, refresh rate, the window, triple buffering) and the HDR
 /// fields (the layer's swap chain is not an HDR one).
-const DARNERS: &[Setting] = &[
+const SUSPECTS: &[Setting] = &[
     Setting {
         key: "language",
         page: Page::Picture,
@@ -609,7 +609,7 @@ const DARNERS: &[Setting] = &[
         key: "frame_warp",
         page: Page::Picture,
         label: "NVIDIA Frame Warp",
-        about: "Just before each frame is shown, it is turned a little to where the mouse or the stick will aim by then, so a turn shows a frame sooner. Needs an RTX card, DLSS available and NVIDIA's nvngx_latewarp.dll (your own copy, in dlss\\ beside darner.exe or the DLSS model folder). With DLSS frame generation (Darner's own or Streamline's) the title's frame is turned and the frames between are made to match; not with FSR, MVFG or DittoSR frame generation. The edges a turn brings in show a mirror of the picture's edge.",
+        about: "Just before each frame is shown, it is turned a little to where the mouse or the stick will aim by then, so a turn shows a frame sooner. Needs an RTX card, DLSS available and NVIDIA's nvngx_latewarp.dll (your own copy, in dlss\\ beside darner.exe or the DLSS model folder). With DLSS frame generation (DARNER's own or Streamline's) the title's frame is turned and the frames between are made to match; not with FSR, MVFG or DittoSR frame generation. The edges a turn brings in show a mirror of the picture's edge.",
         target: Target::FrameWarp,
         choices: SWITCH,
         when: When::Now,
@@ -906,7 +906,7 @@ pub static SETTINGS: std::sync::LazyLock<Vec<Setting>> = std::sync::LazyLock::ne
         ours::When::Reset => When::Reset,
         ours::When::Start(why) => When::Start(why),
     };
-    let mut all: Vec<Setting> = DARNERS
+    let mut all: Vec<Setting> = SUSPECTS
         .iter()
         .map(|&s| match ours::SETTINGS.iter().find(|o| o.key == s.key) {
             Some(o) => Setting { choices: choices(o), when: when(o), env: o.env, ..s },

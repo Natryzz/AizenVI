@@ -1,35 +1,25 @@
-//! Darner's settings menu (F1) as Darner draws it (its `host/menu.rs`, `render_hits`): a dark
-//! box a little more violet to the right, a frame and the pink-to-cyan line along its top; the
-//! title and how the box closes; the tabs across, the one shown filled with the gradient and Q
-//! and E in boxes at either end; the rows of the tab on the left, the row picked lit by the
-//! gradient with a pink edge, a switch for what is off or on and `< value >` with its place
-//! among the values for the rest; beside them what the row picked is and does, the values it
-//! takes with the current one marked; the build under the title, the note at the foot.
-//!
-//! What the box shows comes from the menu's own state (`darner-hle`'s settings, which keeps
-//! the rows, their values and the keys) as a [`MenuView`]; this file only lays it out and
-//! paints it ([`super::dfont`]) into a picture the overlay blends over the middle of the
-//! picture ([`super::show_painted`]).
+//! AizenVI settings renderer. Painting and hit testing share the same geometry.
 
 use std::sync::Mutex;
 
-use super::dfont::{Canvas, Face, Rgb, border, layout_scale, mix, theme, ui_scale};
+use super::dfont::{Canvas, Face, Rgb, Shapes, layout_scale, mix, round_out, signature_width, ui_scale};
+use crate::panels::theme as look;
+use crate::panels::words::say;
 
 /// What a value is, for its colour (Darner's `value_colour`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
-    /// On, shown, a frame-generation factor: mint.
+    /// On, shown, a frame-generation factor.
     On,
-    /// Off, none, the default left as it is: muted.
+    /// Off, none, the default left as it is: quieter.
     Off,
-    /// A choice of the picture's size, console or preset: cyan.
+    /// A choice of the picture's size, console or preset.
     Choice,
     /// Anything else.
     Plain,
 }
 
-/// A tag beside a row's value, in one of the box's accents: good (mint), a warning (amber),
-/// bad (coral), a fact (cyan) or quiet (muted).
+/// A tag beside a row's value: good or a fact (the accent), a warning, bad, or quiet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mark {
     Good,
@@ -41,11 +31,10 @@ pub enum Mark {
 
 fn mark_colour(mark: Mark) -> Rgb {
     match mark {
-        Mark::Good => theme::MINT,
-        Mark::Warn => theme::AMBER,
-        Mark::Bad => theme::CORAL,
-        Mark::Info => theme::CYAN,
-        Mark::Quiet => theme::MUTED,
+        Mark::Good | Mark::Info => look::ACCENT,
+        Mark::Warn => look::WARNING,
+        Mark::Bad => look::ERROR,
+        Mark::Quiet => look::TEXT_THIRD,
     }
 }
 
@@ -91,6 +80,8 @@ pub enum MenuRow {
         tags: Vec<(String, Mark)>,
         /// How it is drawn: as any setting, or as a button.
         kind: RowKind,
+        /// Where its value lies on its scale, 0 to 1, when its values are numbers in order: drawn as a slider.
+        slide: Option<f32>,
     },
 }
 
@@ -209,7 +200,7 @@ pub struct MenuView {
     /// The key or pad button the foot's Tools link names (T, View, Create).
     pub tools_key: &'static str,
     /// What that key does there: Tools (T), or Expert mode (a pad's View).
-    pub tools_label: &'static str,
+    pub tools_label: String,
     pub scale:u32,
     pub phase:u8,
     pub preview:bool,
@@ -277,10 +268,10 @@ pub struct MenuView {
 
 /// The box in units: its size, the list (its left and right, the first row's top, a row's
 /// height and how many rows show), and the description beside it.
-const BOX_W: f32 = 1180.0;
+const BOX_W: f32 = 1360.0;
 const BOX_H: f32 = 700.0;
 const LIST_LEFT: f32 = 24.0;
-const LIST_RIGHT: f32 = 760.0;
+const LIST_RIGHT: f32 = 710.0;
 const LIST_TOP: f32 = 136.0;
 const ROW_H: f32 = 44.0;
 const ROWS: usize = 11;
@@ -288,7 +279,7 @@ const ROWS: usize = 11;
 /// over the foot's line, as the design puts it (one line always, so the box never grows).
 const ROWS_OVER_BAR: usize = 10;
 const BAR_TOP: f32 = 598.0;
-const ABOUT_LEFT: f32 = 800.0;
+const ABOUT_LEFT: f32 = 815.0;
 const FOOT_LINE: f32 = 652.0;
 /// The middle of the foot's text.
 const FOOT_TEXT: f32 = 674.0;
@@ -301,7 +292,11 @@ const BAR_H: f32 = 34.0;
 const BAR_GAP: f32 = 10.0;
 const SPLIT_GAP: f32 = 1.5;
 const CHEVRON_W: f32 = 8.0;
-const CHEVRON_H: f32 = 5.0;
+/// A tab's room past its name (its pill's ends), how much of the pill's light a tab under the mouse has, and how much of its colour
+/// the line around a tag.
+const TAB_MARGIN: f32 = 26.0;
+const HOVER: f32 = 0.08;
+const TAG_RIM: f32 = 0.55;
 /// A bar menu: its room over the bar, padding, an entry's height and inner padding, a
 /// divider's height (1 and 5 above and under), the header's, the profiles' dot and the gap
 /// after it.
@@ -459,7 +454,7 @@ pub enum Hit {
     Preset(usize),
     Tab(usize),
     /// A row: `back` on its left arrow, `tag` on the tags before its value.
-    Row { row: usize, back: bool, tag: bool },
+    Row { row: usize, item: usize, tab: usize, back: bool, tag: bool },
     Answer(bool),
     /// A key of the text box's keyboard.
     Key(usize),
@@ -477,6 +472,7 @@ struct Hits {
     /// in the middle.
     at: (u32, u32),
     window:Option<[u32;4]>,
+    items: Vec<usize>,
     shortcuts: Vec<(Hit, [u32; 4])>,
     tabs: Vec<(usize, [u32; 4])>,
     /// Each row: its rect, its left arrow's span and its tags' span (x, from the box's left).
@@ -565,6 +561,8 @@ impl Hits {
         let (row, _, back, tag) = h.rows.iter().find(|(_, r, _, _)| inside(*r, at))?;
         Some(Hit::Row {
             row: *row,
+            item: *h.items.get(*row)?,
+            tab: h.list.0,
             back: back.is_some_and(|(l, r)| at.0 >= l && at.0 < r),
             tag: tag.is_some_and(|(l, r)| at.0 >= l && at.0 < r),
         })
@@ -579,10 +577,8 @@ pub fn forget() {
 /// The colour of a value of `tone`.
 fn tone_colour(tone: Tone) -> Rgb {
     match tone {
-        Tone::On => theme::MINT,
-        Tone::Off => theme::MUTED,
-        Tone::Choice => theme::CYAN,
-        Tone::Plain => theme::TEXT,
+        Tone::Off => look::TEXT_SECOND,
+        Tone::On | Tone::Choice | Tone::Plain => look::TEXT_MAIN,
     }
 }
 
@@ -614,7 +610,16 @@ fn wrapped(c: &mut Canvas, text: &str, face: Face, room: i32) -> Vec<String> {
     }
     let mut lines = Vec::new();
     let mut line = String::new();
-    for (word, spaced) in pieces {
+    for (mut word, spaced) in pieces {
+        // A word wider than the room by itself (an address) goes on over as many lines as it needs: nothing of it is lost past the edge.
+        while !word.is_empty() && c.text_width(&word, face) > room {
+            let fits = c.fitted(&word, face, room).len().max(word.chars().next().map_or(1, char::len_utf8));
+            if !line.is_empty() {
+                lines.push(std::mem::take(&mut line));
+            }
+            lines.push(word[..fits].to_owned());
+            word = word[fits..].to_owned();
+        }
         let tried = match (line.is_empty(), spaced) {
             (true, _) => word.clone(),
             (false, true) => format!("{line} {word}"),
@@ -721,7 +726,7 @@ fn place_bar(c: &mut Canvas, bar: &ActionBar, text: f32, k: f32, g: &Geo) -> Bar
         let zip_at = widths.len();
         widths.extend([
             (BarSpot::Zip, 12.0 + wide(&bar.zip, plain)),
-            (BarSpot::Close, 20.0 + wide(&bar.close, bold)),
+            (BarSpot::Close, 32.0 + wide(&bar.close, bold)),
             (BarSpot::Save, 34.0 + wide(&bar.save, bold)),
             (BarSpot::SaveMore, 11.0 + CHEVRON_W + 14.0),
         ]);
@@ -762,39 +767,147 @@ fn place_bar(c: &mut Canvas, bar: &ActionBar, text: f32, k: f32, g: &Geo) -> Bar
     }
 }
 
-/// A solid triangle pointing up, `w` wide and `h` high, its middle at `(cx, cy)`; in pixels.
-fn chevron_up(c: &mut Canvas, (cx, cy): (f32, f32), (w, h): (f32, f32), colour: Rgb) {
-    let top = cy - h / 2.0;
-    for py in top.floor() as i32..(top + h).ceil() as i32 {
-        let (y0, y1) = ((py as f32).max(top), ((py + 1) as f32).min(top + h));
-        let half = w / 2.0 * (((y0 + y1) / 2.0 - top) / h).clamp(0.0, 1.0);
-        c.shade((cx - half, y0, cx + half, y1), colour, colour, 1.0, 1.0);
+/// How round the box's corners are, in units (the look's 16).
+const RADIUS: f32 = 16.0;
+
+/// How much the veil covers of the box under a question or the text box. (By this much no colour of the box is its ground any more, the chosen
+/// row's fill least of all: the game shows through none of it meanwhile.)
+const UNDER_DIALOG: f32 = 0.82;
+
+/// A straight stroke from `a` to `b`, `wide` thick with round ends and smoothed, in `colour` over what is there by `alpha`; in pixels.
+/// For the small marks no letter draws well (a chevron). Only the pixels around it are looked at.
+fn stroke(c: &mut Canvas, a: (f32, f32), b: (f32, f32), wide: f32, colour: Rgb, alpha: f32) {
+    let half = wide / 2.0;
+    let (buf, w, h) = c.raw();
+    let span = |from: f32, to: f32, most: usize| {
+        (((from.min(to) - half - 1.0).floor().max(0.0) as usize).min(most), ((from.max(to) + half + 2.0).ceil().max(0.0) as usize).min(most))
+    };
+    let ((x0, x1), (y0, y1)) = (span(a.0, b.0, w), span(a.1, b.1, h));
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let long = (dx * dx + dy * dy).max(1e-6);
+    for py in y0..y1 {
+        for px in x0..x1 {
+            let (fx, fy) = (px as f32 + 0.5 - a.0, py as f32 + 0.5 - a.1);
+            let t = ((fx * dx + fy * dy) / long).clamp(0.0, 1.0);
+            let far = ((fx - t * dx).powi(2) + (fy - t * dy).powi(2)).sqrt();
+            let cover = (half + 0.5 - far).clamp(0.0, 1.0) * alpha;
+            if cover > 0.0 {
+                let at = (py * w + px) * 4;
+                for (byte, new) in buf[at..at + 3].iter_mut().zip([colour.2, colour.1, colour.0]) {
+                    *byte = (f32::from(*byte) + (f32::from(new) - f32::from(*byte)) * cover).round() as u8;
+                }
+            }
+        }
     }
 }
 
-/// A pill cut in two: rounded at the left end only (`left_end`) or the right only, the
-/// colour running from `from` to `to` across it, over what is there by `alpha`; in pixels.
-fn half_pill(c: &mut Canvas, (x0, y0, x1, y1): (f32, f32, f32, f32), left_end: bool, (from, to): (Rgb, Rgb), alpha: f32) {
-    let r = (y1 - y0) / 2.0;
-    let at = |x: f32| mix(from, to, (x - x0) / (x1 - x0).max(1.0));
-    if left_end {
-        c.round_rect((x0, y0, x0 + 2.0 * r, y1), r, from, at(x0 + 2.0 * r), alpha, None);
-        c.shade((x0 + r, y0, x1, y1), at(x0 + r), to, alpha, alpha);
-    } else {
-        c.round_rect((x1 - 2.0 * r, y0, x1, y1), r, at(x1 - 2.0 * r), to, alpha, None);
-        c.shade((x0, y0, x1 - r, y1), from, at(x1 - r), alpha, alpha);
+/// A chevron `size` across its open end with its middle at `at`, pointing where `to` does ((1, 0): right; (0, -1): up); in pixels.
+fn chevron(c: &mut Canvas, at: (f32, f32), size: f32, to: (f32, f32), wide: f32, colour: Rgb) {
+    let tip = (at.0 + to.0 * size / 4.0, at.1 + to.1 * size / 4.0);
+    for side in [-1.0, 1.0] {
+        let back = (at.0 - to.0 * size / 4.0 - to.1 * side * size / 2.0, at.1 - to.1 * size / 4.0 + to.0 * side * size / 2.0);
+        stroke(c, back, tip, wide, colour, 1.0);
     }
+}
+
+/// `text` letter by letter with `gap` more pixels between them, its left end at `x` and its middle at height `mid`: the small capitals
+/// over a part (GDI spaces letters by whole pixels alone, and not by itself). How wide it is.
+fn spaced(c: &mut Canvas, x: i32, mid: i32, text: &str, face: Face, colour: Rgb, gap: i32) -> i32 {
+    let mut at = x;
+    let mut letter = [0u8; 4];
+    for ch in text.chars() {
+        at += c.text_mid(at, mid, ch.encode_utf8(&mut letter), face, colour, false) + gap;
+    }
+    (at - x - gap).max(0)
+}
+
+/// A key's cap: lower glass with the controls' outline, the key's name in its middle; in pixels.
+fn keycap(c: &mut Canvas, cap: (f32, f32, f32, f32), key: &str, face: Face, radius: f32) {
+    c.round_down(cap, radius, look::GLASS_LOW, look::GLASS_LOW, 1.0, 1.0);
+    c.rim(cap, radius, look::CONTROL_RIM, 1.0, 1.0);
+    let wide = c.text_size(key, face).0;
+    c.text_mid(((cap.0 + cap.2) / 2.0).round() as i32 - wide / 2, ((cap.1 + cap.3) / 2.0).round() as i32, key, face, look::TEXT_SECOND, false);
+}
+
+/// The faces of a key in its cap and of the word beside it, and how many pixels a unit is.
+type Legend = (Face, Face, f32);
+
+/// How wide [`key_and_word`] draws them: the cap (never narrower than it is high), 7 units, the word.
+fn key_and_word_width(c: &mut Canvas, (key, word): (&str, &str), (cap_face, word_face, k): Legend) -> i32 {
+    (c.text_size(key, cap_face).0 + (12.0 * k).round() as i32).max((20.0 * k).round() as i32) + (7.0 * k).round() as i32 + c.text_width(word, word_face)
+}
+
+/// A key in its cap and beside it what it does, the cap's left end at `x` and their middle at height `mid` (pixels).
+fn key_and_word(c: &mut Canvas, x: i32, mid: i32, (key, word): (&str, &str), legend: Legend, colour: Rgb) {
+    let (cap_face, word_face, k) = legend;
+    let wide = key_and_word_width(c, (key, word), legend);
+    let cap = wide - c.text_width(word, word_face) - (7.0 * k).round() as i32;
+    let half = (10.0 * k).round();
+    keycap(c, (x as f32, mid as f32 - half, (x + cap) as f32, mid as f32 + half), key, cap_face, 5.0 * k);
+    c.text_mid(x + wide, mid, word, word_face, colour, true);
+}
+
+/// Any button but the first, in pixels: a pill of lower glass, which lets nothing of the game through, and the controls' outline.
+fn plain_button(c: &mut Canvas, rect: (f32, f32, f32, f32)) {
+    c.round_down(rect,3.,INK,INK,1.,0.48);
+    c.rim(rect,3.,look::TEXT_MAIN,0.32,1.);
+}
+
+/// A switch (40 units by 22) with its upper left corner at `at`, in units; of a row that does nothing as the rest stand, faint.
+fn switch_at(c: &mut Canvas, at: (f32, f32), k: f32, on: bool, dim: bool) {
+    let (x0, y0) = (at.0 * k, at.1 * k);
+    if !dim {
+        let track=(x0,y0,x0+40.*k,y0+22.*k);
+        c.pill(track, if on {ROSE} else {(143,111,151)},1.);
+        c.rim(track,11.*k,INK,0.85,k);
+        let pos=(x0+if on {29.} else {11.}*k,y0+11.*k);
+        c.dot(pos,17.*k,INK); c.dot(pos,15.*k,look::TEXT_MAIN); return;
+    }
+    let track = if on { mix(look::TRACK, look::ACCENT, 0.70) } else { look::SEPARATOR };
+    c.pill((x0, y0, x0 + 40.0 * k, y0 + 22.0 * k), track, 1.0);
+    c.dot((x0 + if on { 29.0 } else { 11.0 } * k, y0 + 11.0 * k), 16.0 * k, look::TEXT_THIRD);
+}
+
+/// A pill cut in two: rounded at the left end only (`left_end`) or the right only, in `colour`; in pixels. (One of the save button's two
+/// parts, where the keys are on it.)
+fn half_pill(c: &mut Canvas, (x0, y0, x1, y1): (f32, f32, f32, f32), left_end: bool, colour: Rgb) {
+    let r = (y1 - y0) / 2.0;
+    if left_end {
+        c.round_rect((x0, y0, x0 + 2.0 * r, y1), r, colour, colour, 1.0, None);
+        c.shade((x0 + r, y0, x1, y1), colour, colour, 1.0, 1.0);
+    } else {
+        c.round_rect((x1 - 2.0 * r, y0, x1, y1), r, colour, colour, 1.0, None);
+        c.shade((x0, y0, x1 - r, y1), colour, colour, 1.0, 1.0);
+    }
+}
+
+/// The save button, in pixels: its two parts (`save` and the chevron's, `more`) are one pill of silver with a line between them; the part
+/// the keys are on (`lit`) is the accent's, the one whose menu is open (`open`) its deeper tone. `label` at `label_x`.
+#[allow(clippy::too_many_arguments)]
+fn save_button(c: &mut Canvas, save: (f32, f32, f32, f32), more: (f32, f32, f32, f32), label: &str, label_x: i32, face: Face, k: f32, lit: Option<BarSpot>, open: Option<BarSpot>) {
+    c.round_down((save.0, save.1, more.2, more.3),3.,look::TEXT_MAIN,(236,215,232),1.,1.);
+    for (spot, part, left_end) in [(BarSpot::Save, save, true), (BarSpot::SaveMore, more, false)] {
+        if lit == Some(spot) {
+            half_pill(c, part, left_end, look::ACCENT);
+        } else if open == Some(spot) {
+            half_pill(c, part, left_end, look::ACCENT_DEEP);
+        }
+    }
+    let line = ((save.2 + more.0) / 2.0).floor();
+    c.round_down((line, save.1 + 7.0 * k, line + 1.0, save.3 - 7.0 * k), 0.0, look::ON_PRIMARY, look::ON_PRIMARY, 1.0, 0.3);
+    let mid = ((save.1 + save.3) / 2.0).round() as i32;
+    c.text_mid(label_x, mid, label, face, look::ON_PRIMARY, false);
+    chevron(c, ((more.0 + more.2) / 2.0 - 1.5 * k, (more.1 + more.3) / 2.0), CHEVRON_W * k, (0.0, -1.0), (1.75 * k).max(1.0), look::ON_PRIMARY);
 }
 
 /// Paints the action bar where `places` put it, and keeps where its places are.
 fn draw_bar(c: &mut Canvas, bar: &ActionBar, places: &BarPlaces, k: f32, hits: &mut Hits) {
     let p = |x: f32| x * k;
     let open = bar.open.as_ref().map(|m| m.from);
-    // The focus (or a menu open from it): the place turns into a solid light pill with dark
-    // ink. A faint white wash (the first design's hover) could not be told from the rest.
-    let lit = |spot: BarSpot| bar.focus == Some(spot) || open == Some(spot);
-    let ink = |spot: BarSpot| if lit(spot) { theme::BG } else { theme::TEXT };
-    let pill = BAR_H / 2.0;
+    // The place the keys are on is filled with the accent, dark words on it (an outline alone could not be told from the rest); one
+    // whose menu is open has the chosen tab's pill.
+    let on = |spot: BarSpot| bar.focus == Some(spot);
+    let ink = |spot: BarSpot| if on(spot) { look::ON_PRIMARY } else { look::TEXT_MAIN };
     for &(spot, x0, x1, y0) in &places.spots {
         let y1 = y0 + BAR_H;
         let mid = p(y0 + BAR_H / 2.0).round() as i32;
@@ -803,45 +916,46 @@ fn draw_bar(c: &mut Canvas, bar: &ActionBar, places: &BarPlaces, k: f32, hits: &
         match spot {
             BarSpot::Menu(i) => {
                 let Some(menu) = bar.menus.get(i) else { continue };
-                if lit(spot) {
-                    c.round_rect(rect, p(pill), theme::TEXT, theme::TEXT, 1.0, None);
+                if on(spot) {
+                    c.pill(rect, look::ACCENT, 1.0);
+                } else if open == Some(spot) {
+                    c.chosen_pill(rect);
                 } else {
-                    c.round_rect(rect, p(pill), theme::WHITE, theme::WHITE, 0.8, Some(p(1.5)));
+                    plain_button(c, rect);
                 }
                 let mut x = p(x0 + 17.0).round() as i32;
                 if let Some(prefix) = &menu.prefix {
-                    let prefix_ink = if lit(spot) { theme::BORDER } else { theme::LABEL };
+                    let prefix_ink = if on(spot) { look::ON_PRIMARY } else { look::TEXT_THIRD };
                     x += c.text_mid(x, mid, prefix, places.plain, prefix_ink, false) + p(5.0).round() as i32;
                 }
                 c.text_mid(x, mid, &menu.label, places.bold, ink(spot), false);
-                let cx = x1 - 15.0 - CHEVRON_W / 2.0;
-                chevron_up(c, (p(cx), p(y0 + BAR_H / 2.0)), (p(CHEVRON_W), p(CHEVRON_H)), ink(spot));
+                chevron(c, (p(x1 - 15.0 - CHEVRON_W / 2.0), p(y0 + BAR_H / 2.0)), p(CHEVRON_W), (0.0, -1.0), p(1.75).max(1.0), ink(spot));
             }
-            BarSpot::Zip | BarSpot::Close => {
-                let (label, face, pad) = if spot == BarSpot::Zip { (&places.zip, places.plain, 6.0) } else { (&bar.close, places.bold, 10.0) };
-                if lit(spot) {
-                    c.round_rect(rect, p(pill), theme::TEXT, theme::TEXT, 1.0, None);
+            BarSpot::Zip => {
+                if on(spot) {
+                    c.pill(rect, look::ACCENT, 1.0);
                 }
-                let w = c.text_mid(p(x0 + pad).round() as i32, mid, label, face, ink(spot), false);
-                // The link is underlined always; CLOSE has no line.
-                if spot == BarSpot::Zip {
-                    let under = mid as f32 + face.px as f32 * 0.45 + p(2.0);
-                    let left = p(x0 + pad).round();
-                    c.shade((left, under, left + w as f32, under + p(1.0).max(1.0)), ink(spot), ink(spot), 1.0, 1.0);
-                }
+                let ink = if on(spot) { look::ON_PRIMARY } else { look::TEXT_SECOND };
+                let left = p(x0 + 6.0).round();
+                let w = c.text_mid(left as i32, mid, &places.zip, places.plain, ink, false);
+                // A link: a line under it.
+                let under = (mid as f32 + places.plain.px as f32 * 0.45 + p(2.0)).round();
+                c.round_down((left, under, left + w as f32, under + 1.0), 0.0, ink, ink, 1.0, 1.0);
             }
-            BarSpot::Save | BarSpot::SaveMore => {
-                let left_end = spot == BarSpot::Save;
-                let fill = if lit(spot) { theme::WHITE } else { theme::CYAN };
-                let ends = (fill, fill);
-                half_pill(c, rect, left_end, ends, 1.0);
-                if spot == BarSpot::Save {
-                    c.text_mid(p(x0 + 19.0).round() as i32, mid, &bar.save, places.bold, theme::BG, false);
+            BarSpot::Close => {
+                if on(spot) {
+                    c.pill(rect, look::ACCENT, 1.0);
                 } else {
-                    let cx = x0 + 11.0 + CHEVRON_W / 2.0;
-                    chevron_up(c, (p(cx), p(y0 + BAR_H / 2.0)), (p(CHEVRON_W), p(CHEVRON_H)), theme::BG);
+                    plain_button(c, rect);
                 }
+                c.text_mid(p(x0 + 16.0).round() as i32, mid, &bar.close, places.bold, ink(spot), false);
             }
+            BarSpot::Save => {
+                let (m0, m1) = places.of(BarSpot::SaveMore);
+                save_button(c, rect, (p(m0), p(y0), p(m1), p(y1)), &bar.save, p(x0 + 19.0).round() as i32, places.bold, k, bar.focus, open);
+            }
+            // (Drawn with the save button.)
+            BarSpot::SaveMore => {}
         }
     }
 }
@@ -895,56 +1009,118 @@ fn draw_menu(c: &mut Canvas, menu: &BarMenu, places: &BarPlaces, text: f32, k: f
     let ((x0, y0, x1, y1), tops) = place_menu(c, menu, places, (entry, hint, header), k);
     let rect = |a: f32, b: f32, cc: f32, d: f32| [p(a).round() as u32, p(b).round() as u32, p(cc).round() as u32, p(d).round() as u32];
     hits.menu = Some(rect(x0, y0, x1, y1));
-    c.round_rect((p(x0), p(y0), p(x1), p(y1)), p(10.0), theme::MENU_BG, theme::MENU_BG, 1.0, None);
-    c.round_rect((p(x0), p(y0), p(x1), p(y1)), p(10.0), theme::WHITE, theme::WHITE, 0.22, Some(p(1.0).max(1.0)));
+    // Lower glass with the border of glass: it lies over the list, and lets through nothing of it or of the game.
+    let panel = (p(x0), p(y0), p(x1), p(y1));
+    c.round_down(panel, p(12.0), look::GLASS_LOW, look::GLASS_LOW, 1.0, 1.0);
+    c.rim(panel, p(12.0), look::GLASS_BORDER, look::part(look::GLASS_BORDER_COVERS), 1.0);
     if let Some(title) = &menu.header {
         let mid = p(y0 + MENU_PAD + 6.0 + (HEADER_H - 10.0) / 2.0).round() as i32;
-        c.text_mid(p(x0 + MENU_PAD + ENTRY_PAD).round() as i32, mid, title, header, theme::MUTED, false);
+        c.text_mid(p(x0 + MENU_PAD + ENTRY_PAD).round() as i32, mid, title, header, look::TEXT_THIRD, false);
     }
     let (ex0, ex1) = (x0 + MENU_PAD, x1 - MENU_PAD);
     for (n, (line, &top)) in menu.lines.iter().zip(&tops).enumerate() {
-        let BarLine::Entry { label, hint: said, look } = line else {
-            let y = p(top + 5.0);
-            c.shade((p(ex0 + 6.0), y, p(ex1 - 6.0), y + p(1.0).max(1.0)), theme::WHITE, theme::WHITE, 0.14, 0.14);
+        let BarLine::Entry { label, hint: said, look: kind } = line else {
+            c.separator(p(ex0 + 6.0), p(ex1 - 6.0), p(top + 5.0).round());
             continue;
         };
         hits.entries.push((n, rect(ex0, top, ex1, top + ENTRY_H)));
         let mid = p(top + ENTRY_H / 2.0).round() as i32;
-        let warn = *look == EntryLook::Warn;
+        let warn = *kind == EntryLook::Warn;
         if menu.focus == Some(n) {
-            let r = (p(ex0), p(top), p(ex1), p(top + ENTRY_H));
-            if warn {
-                c.round_rect(r, p(6.0), theme::AMBER, theme::AMBER, 0.18, None);
-            } else {
-                c.round_rect(r, p(6.0), theme::PINK, theme::CYAN, 0.28, None);
-            }
+            c.round_down((p(ex0), p(top), p(ex1), p(top + ENTRY_H)), p(7.0), look::SELECTION, look::SELECTION, 1.0, 1.0);
+            c.round_down((p(ex0), p(top + 6.0), p(ex0 + 3.0), p(top + ENTRY_H - 6.0)), p(1.5), look::ACCENT, look::ACCENT, 1.0, 1.0);
         }
         let mut x = ex0 + ENTRY_PAD;
-        match look {
+        match kind {
             EntryLook::Radio(on) => {
                 if *on {
-                    let cy = top + ENTRY_H / 2.0;
-                    c.round_rect((p(x), p(cy - DOT / 2.0), p(x + DOT), p(cy + DOT / 2.0)), p(DOT / 2.0), theme::CYAN, theme::CYAN, 1.0, None);
+                    c.dot((p(x + DOT / 2.0), p(top + ENTRY_H / 2.0)), p(DOT), look::ACCENT);
                 }
                 x += DOT + DOT_GAP;
             }
             EntryLook::UnderRadios => x += DOT + DOT_GAP,
             EntryLook::Plain | EntryLook::Warn => {}
         }
-        c.text_mid(p(x).round() as i32, mid, label, entry, if warn { theme::AMBER } else { theme::TEXT }, false);
+        c.text_mid(p(x).round() as i32, mid, label, entry, if warn { look::WARNING } else { look::TEXT_MAIN }, false);
         if !said.is_empty() {
-            c.text_mid(p(ex1 - ENTRY_PAD).round() as i32, mid, said, hint, theme::LABEL, true);
+            c.text_mid(p(ex1 - ENTRY_PAD).round() as i32, mid, said, hint, look::TEXT_THIRD, true);
         }
     }
 }
 
-/// The box's picture for a picture `height` lines high: its size and the canvas.
-fn render(v: &MenuView, height: u32) -> Option<(Canvas, Hits)> {
-    render_in(v, height, height)
+/// The box's picture laid out for a picture `height` lines high, on an output `out_h` pixels high (the column takes its whole height).
+const ROSE: Rgb = (255, 144, 188);
+const INK: Rgb = (36, 23, 44);
+fn headline(size: f32, k: f32) -> Face {
+    Face { name: "AizenTitle", px: ((size*k).round() as u32).max(9), bold: true }
 }
 
-/// [`render`] on an output `out_h` pixels high (the column takes its whole height).
+// Reuse the rendered scenery between focus changes, keyed by canvas size.
+static ART: Mutex<(usize,usize,Vec<u8>)> = Mutex::new((0,0,Vec::new()));
+fn coast(c: &mut Canvas, k: f32) {
+
+    let mut cache = ART.lock().unwrap_or_else(|e| e.into_inner());
+    let (pixels,w,h) = c.raw();
+    if cache.0 == w && cache.1 == h && cache.2.len() == pixels.len() {
+        pixels.copy_from_slice(&cache.2);
+        return;
+    }
+    let full = (0.,0.,w as f32,h as f32);
+    c.round_down(full,0.,(114,66,115),(55,35,73),1.,1.);
+    c.shade(full,(63,36,80),(194,94,154),0.32,0.57);
+    c.round_down(full,0.,(46,25,57),(39,24,58),1.,0.13);
+    for (x,y,size,lean) in [(754.,606.,0.48,24.),(877.,532.,0.76,-48.),(1178.,522.,0.92,26.),(1060.,454.,1.03,-28.),(966.,575.,0.66,13.),(1240.,589.,0.61,30.)] {
+        let x = x + BOX_W - 1244.;
+        let mut pen = |a:(f32,f32),b:(f32,f32),width:f32| {
+            stroke(c,((x+a.0*size)*k,(y+a.1*size)*k),((x+b.0*size)*k,(y+b.1*size)*k),width*k*size,(54,32,68),0.71);
+        };
+        let trunk=|t:f32|(lean*t+9.*t*t,320.*t);
+        for i in 0..20 {
+            let t=i as f32/20.;
+            pen(trunk(t),trunk(t+0.05),10.+t*11.);
+        }
+        for side in [-1.,1.] {
+            for i in 0..7 {
+                let a=i as f32;
+                let reach=23.+(a*0.43).sin()*96.;
+                let frond=|t:f32| (side*reach*t,(-205.+a*39.+side*7.)*t+108.*t*t);
+                for j in 0..23 {
+                    let t=j as f32/23.;
+                    let p=frond(t);
+                    pen(p,frond(t+1./23.),4.7-3.4*t);
+                    let len=(1.-t)*32.+4.+((j*7+i*11)%9) as f32;
+                    let q=(p.0+side*len*0.39,p.1+len*0.42);
+                    pen(p,q,5.-t*2.8);
+                    pen(q,(q.0+side*len*0.13,q.1+len*0.55),2.2-t);
+                }
+            }
+        }
+    }
+    c.round_down(full,0.,(112,70,119),(66,41,82),1.,0.19);
+    *cache=(w,h,c.raw().0.to_vec());
+}
+
+fn ribbon(c:&mut Canvas, area:(f32,f32,f32,f32), color:Rgb, alpha:f32) {
+    let (l,t,r,b)=area;
+    // One GDI flush per tab instead of per scanline. Keep fractional edge coverage.
+    let (buf, w, h) = c.raw();
+    for y in (t.round() as i32).max(0)..(b.round() as i32).min(h as i32) {
+        let skew = (b - y as f32) * 0.13;
+        let (left, right) = (l + skew, r + skew);
+        let start = (left.floor() as usize).min(w);
+        let end = (right.ceil() as usize).min(w);
+        if start >= end { continue; }
+        let row = y as usize * w;
+        for (i, px) in buf[(row + start)*4..(row + end)*4].chunks_exact_mut(4).enumerate() {
+            let x = (start + i) as f32;
+            let coverage = (x + 1.).min(right) - x.max(left);
+            super::dfont::over(px, color, alpha * coverage.clamp(0., 1.));
+        }
+    }
+}
+
 fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
+    if height < 200 { return None; }
     let (k, width, box_h) = layout(height);
     let g = if v.dock { Geo::docked(out_h as f32 / k) } else { Geo::boxed() };
     DOCK_ROWS.store(if g.dock { g.rows } else { 0 }, std::sync::atomic::Ordering::Relaxed);
@@ -968,131 +1144,82 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
     let mut c = Canvas::new(width, box_h)?;
     let mut hits = Hits::default();
     let (w, h) = (g.w, g.h);
-    let hair = p(1.0).max(1.0);
-    let pct = ui_scale(height.max(1));
-    let ease = [0.45,0.72,0.90,1.][v.phase.min(3) as usize];
+    // How thick a mark's strokes are (a chevron's).
+    let thin = p(1.75).max(1.0);
 
-    // The ground: dark, a little more violet to the right, a frame and the gradient on top.
-    c.clear(theme::BG);
-    c.shade((0.0, 0.0, p(w), p(h)), theme::BG, theme::ROW_HI, 1.0, 1.0);
-    c.stroke_border(border(pct), box_h, theme::BORDER);
-    c.shade((0.0, 0.0, p(w), p(4.0)), theme::PINK, theme::CYAN, 1.0, 1.0);
+    // The ground: glass, a little lighter at its top, and the border of glass around it. (Its corners are cut round when it is painted,
+    // `paint_scaled`.) The column stands against the screen's edges: its border is a line along its other side.
+    let (pw, ph) = (c.width as f32, c.height as f32);
+    if g.dock {
+        c.round_down((0.0, 0.0, pw, ph), 0.0, look::GLASS_TOP, look::GLASS, look::GLASS_RUN, 1.0);
+        let x = if v.dock_right { 0.0 } else { pw - 1.0 };
+        c.round_down((x, 0.0, x + 1.0, ph), 0.0, look::GLASS_BORDER, look::GLASS_BORDER, 1.0, look::part(look::GLASS_BORDER_COVERS));
+    } else {
+        coast(&mut c,k);
+    }
+    let head_mid = if g.dock {44.} else {33.};
+    let list_left = LIST_LEFT;
+    let switch = w - 76.0;
+    let caption = font(14.0, true);
+    let label = cut(&mut c, &v.expert_label, caption, px(135.0));
+    let tw = c.text_mid(px(switch - 12.0), px(head_mid), &label, caption, look::TEXT_SECOND, true);
+    c.switch((p(switch), p(head_mid - 11.0)), k, if v.expert { 1.0 } else { 0.0 });
+    if v.shortcut == Some(Hit::Expert) {
+        // A pad's focus on the switch.
+        c.focus((p(switch), p(head_mid - 11.0), p(switch + 40.0), p(head_mid + 11.0)), p(11.0), k);
+    }
+    let end = px(switch - 34.0) - tw;
+    hits.shortcuts.push((Hit::Expert, rect(end as f32 / k + 20.0, head_mid-18., w - 26.0, head_mid+18.)));
 
-    // Draw the four tapered wings in menu units so the logo scales with the text.
-    for (side, ink) in [(-1.0, theme::PINK), (1.0, theme::CYAN)] {
-        for i in 0..22 {
-            let d = i as f32;
-            let x = 48.0 + side * (3.0 + d);
-            let half = (d / 22.0 * std::f32::consts::PI).sin() * 3.5;
-            for y in [40.0 - d * 0.46, 42.0 + d * 0.21] {
-                c.shade((p(x), p(y - half), p(x + 1.2), p(y + half + 0.5)), ink, ink, 1.0, 1.0);
-            }
-        }
+    // At its left the small S and whose menu this is; beside that, in small capitals, which engine's (and which of its pages), and the
+    // build, where there is room for them.
+    let mut title_end = if g.dock {
+        c.signature((p(LIST_LEFT+4.),p(head_mid-12.)),p(24.),Some(look::SIGNATURE));
+        let x=px(LIST_LEFT+4.+signature_width(24.)+12.);
+        x+spaced(&mut c,x,px(head_mid),&v.title,font(16.,true),look::TEXT_MAIN,p(3.).round() as i32)
+    } else {
+        px(list_left)+c.text_mid(px(list_left),px(head_mid),"AIZENVI SETTINGS",headline(25.,k),look::TEXT_MAIN,false)
+    };
+    let build_face = font(12.0, false);
+    if g.dock && title_end + px(12.0) + c.text_width(&v.build, build_face) <= end - px(12.0) {
+        title_end += px(12.0);
+        title_end += c.text_mid(title_end, px(head_mid), &v.build, build_face, look::TEXT_THIRD, false);
     }
-    for i in 0..6 {
-        let y = 36.0 + i as f32 * 4.8;
-        c.round_rect((p(46.5), p(y), p(50.5), p(y + 4.0)), p(1.5), theme::PINK, theme::CYAN, 1.0, None);
-    }
-    c.text_mid(
-        px(84.0),
-        px(44.0),
-        &v.title,
-        font(32.0, true),
-        theme::TEXT,
-        false,
-    );
-    // The version under it, small: what a player is asked for first.
-    let version = font(12.0, false);
-    let build = cut(&mut c, &v.build, version, px(200.0));
-    c.text_mid(px(84.0), px(63.5), &build, version, theme::MUTED, false);
-    // The search box right of the title: what was typed, or how to open it.
-    let title_end = px(84.0) + c.text_size(&v.title, font(32.0, true)).0;
+
+    // The search box right of that: what was typed, or how to open it.
     let (sx0, sx1, sy0, sy1) = if g.dock {
         // The column: the search under the title, across the column.
         (px(LIST_LEFT), px(w - LIST_LEFT), px(72.0), px(104.0))
     } else {
-        (title_end + px(24.0), title_end + px(24.0) + px(280.0), px(28.0), px(60.0))
+        let from = px(w-535.);
+        (from, (from + px(280.0)).min(end - px(16.0)).max(from + px(96.0)), px(18.0), px(48.0))
     };
     let searching = v.search.is_some();
-    c.round_rect(
-        (sx0 as f32, sy0 as f32, sx1 as f32, sy1 as f32),
-        p(5.0),
-        theme::GRAPH_BG,
-        theme::GRAPH_BG,
-        1.0,
-        None,
-    );
-    c.round_rect(
-        (sx0 as f32, sy0 as f32, sx1 as f32, sy1 as f32),
-        p(5.0),
-        if searching { theme::PINK } else { theme::BORDER },
-        if searching { theme::CYAN } else { theme::BORDER },
-        1.0,
-        Some(hair),
-    );
-    let search_face = font(15.0, false);
+    let field = (sx0 as f32, sy0 as f32, sx1 as f32, sy1 as f32);
+    c.round_down(field,p(3.),INK,INK,1.,0.44);
+    c.rim(field, p(3.), if searching { ROSE } else { look::TEXT_MAIN }, if searching {1.} else {0.30}, 1.0);
+    let search_face = font(14.0, false);
     let (said, ink) = match &v.search {
-        Some(words) => (format!("{words}|"), theme::TEXT),
-        None => (v.search_hint.clone(), theme::MUTED),
+        Some(words) => (format!("{words}|"), look::TEXT_MAIN),
+        None => (v.search_hint.clone(), look::TEXT_SECOND),
     };
-    let said = cut(&mut c, &said, search_face, sx1 - sx0 - px(24.0));
-    c.text_mid(sx0 + px(12.0), (sy0 + sy1) / 2, &said, search_face, ink, false);
+    let said = cut(&mut c, &said, search_face, sx1 - sx0 - px(32.0));
+    c.text_mid(sx0 + px(16.0), (sy0 + sy1) / 2, &said, search_face, ink, false);
     hits.shortcuts.push((Hit::Search, [sx0 as u32, sy0 as u32, sx1 as u32, sy1 as u32]));
-    let switch = w - 74.0;
-    let caption = font(15.0, true);
-    let label = cut(&mut c, &v.expert_label, caption, px(135.0));
-    let tw = c.text_mid(px(switch - 10.0), px(44.0), &label, caption, theme::TEXT, true);
-    let track = if v.expert { theme::CYAN } else { theme::BORDER };
-    if v.shortcut == Some(Hit::Expert) {
-        // A pad's focus on the switch: a white ring round its track.
-        c.round_rect((p(switch - 4.0), p(30.0), p(switch + 42.0), p(58.0)), p(14.0), theme::WHITE, theme::WHITE, 1.0, Some(p(2.0).max(1.0)));
-    }
-    c.round_rect((p(switch), p(34.0), p(switch + 38.0), p(54.0)), p(10.0), track, track, 1.0, None);
-    let knob = switch + if v.expert { 21.0 } else { 3.0 };
-    let ink = if v.expert { theme::BG } else { theme::TEXT };
-    c.round_rect((p(knob), p(37.0), p(knob + 14.0), p(51.0)), p(7.0), ink, ink, 1.0, None);
-    let end = px(switch - 34.0) - tw;
-    hits.shortcuts.push((Hit::Expert, rect(end as f32 / k + 20.0, 26.0, w - 26.0, 62.0)));
-    let hint_room = if g.dock { 0 } else { end - sx1 - px(16.0) };
-    // The keys' line in the room the search box leaves: smaller rather than cut, if it must.
-    let hint_face = [15.0, 13.5, 12.0]
-        .into_iter()
-        .map(|size| font(size, false))
-        .find(|&face| c.text_size(&v.hint, face).0 <= hint_room)
-        .unwrap_or(font(12.0, false));
-    if hint_room > 0 {
-        let hint = cut(&mut c, &v.hint, hint_face, hint_room);
-        c.text_mid(end, px(44.0), &hint, hint_face, theme::MUTED, true);
-    }
 
-    // The tabs, with Q and E in boxes at either end.
+    // The tabs, the one shown in its pill; the keys that step through them in their caps at either end.
     let (tab_top, tab_bottom) = (78.0 + g.shift, 112.0 + g.shift);
+    if g.dock {
     let tab_mid = px((tab_top + tab_bottom) / 2.0);
     let n = v.tabs.len().max(1);
-    let small = font(13.0, true);
+    let key_face = font(12.0, true);
     for (x0, key, to) in [
         (30.0, v.prev_key.as_str(), (v.tab.min(n - 1) + n - 1) % n),
         (w - 60.0, v.next_key.as_str(), (v.tab.min(n - 1) + 1) % n),
     ] {
         hits.tabs
             .push((to, rect(x0, tab_top, x0 + 30.0, tab_bottom)));
-        c.round_rect(
-            (p(x0), p(tab_top + 6.0), p(x0 + 30.0), p(tab_bottom - 6.0)),
-            p(5.0),
-            theme::LABEL,
-            theme::LABEL,
-            0.9,
-            None,
-        );
-        let kw = c.text_size(key, small).0;
-        c.text_mid(
-            px(x0 + 15.0) - kw / 2,
-            tab_mid,
-            key,
-            small,
-            theme::BG,
-            false,
-        );
+        keycap(&mut c, (p(x0), p(tab_top + 6.0), p(x0 + 30.0), p(tab_bottom - 6.0)), key, key_face, p(6.0));
     }
     let (first, last) = (70.0, w - 70.0);
     // The column has no room for every tab: a run of up to four neighbours in the
@@ -1102,7 +1229,7 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
         Some(at) => {
             // Three neighbours at most, so that their titles stay large (anth_iv, 12-17).
             let face = font(16.0, true);
-            let mut need = |i: usize| c.text_size(&v.tabs[i], face).0 as f32 / k + 18.0;
+            let mut need = |i: usize| c.text_size(&v.tabs[i], face).0 as f32 / k + TAB_MARGIN;
             (1..=n.min(3))
                 .rev()
                 .map(|count| {
@@ -1118,13 +1245,13 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
     // Each tab as wide as its name and a margin, the room left shared out; the
     // face a step smaller while the names do not fit (Darner's ten tabs keep
     // their whole names), and a name cut only at the smallest step.
-    let icon = if n <= 7 && only.is_none() {22.0} else {0.0};
-    let tab_margin = 18.0 + icon;
-    let mut size: f32 = if only.is_some() { 20.0 } else if n > 10 { 13.0 } else { 18.0 };
+    let mut size: f32 = if only.is_some() { 18.0 } else if n > 10 { 13.0 } else { 17.0 };
+    // (Many tabs stand closer, so that more of their names is left.)
+    let margin = if n > 10 { 12.0 } else { TAB_MARGIN };
     let (face, mut widths) = loop {
         let face = font(size, true);
         let widths: Vec<f32> = v.tabs.iter().enumerate()
-            .map(|(i, t)| if only.is_some() && slot_of(i).is_none() { 0.0 } else { c.text_size(t, face).0 as f32 / k + tab_margin })
+            .map(|(i, t)| if only.is_some() && slot_of(i).is_none() { 0.0 } else { c.text_size(t, face).0 as f32 / k + margin })
             .collect();
         if widths.iter().sum::<f32>() <= last - first || size <= 11.0 {
             break (face, widths);
@@ -1137,7 +1264,13 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
         let more = (last - first - total) / shown as f32;
         widths.iter_mut().filter(|w| **w > 0.0).for_each(|w| *w += more);
     } else {
-        widths.iter_mut().for_each(|w| *w *= (last - first) / total);
+        // More than the strip holds: the longest names give way, down to a width that leaves room for all (a short name stays whole).
+        let (mut least, mut most) = (0.0, last - first);
+        for _ in 0..20 {
+            let cap = (least + most) / 2.0;
+            if widths.iter().map(|w| w.min(cap)).sum::<f32>() > last - first { most = cap } else { least = cap }
+        }
+        widths.iter_mut().for_each(|w| *w = w.min(least));
     }
     let mut x = first;
     for (i, name) in v.tabs.iter().enumerate() {
@@ -1147,57 +1280,56 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
             continue;
         }
         hits.tabs.push((i, rect(x0, tab_top, x1, tab_bottom)));
-        let name = cut(&mut c, name, face, px(x1 - x0 - 8.0 - icon));
+        let name = cut(&mut c, name, face, px(x1 - x0 - 8.0));
         let tw = c.text_size(&name, face).0;
-        let centre = px((x0 + x1 + icon) / 2.0) - tw / 2;
-        if icon>0. {
-            let x=centre as f32-p(15.);
-            let y=tab_mid as f32;
-            let ink=if i==v.tab {theme::PINK}else{theme::LABEL};
-            let mut box_at=|dx:f32,dy:f32,w:f32,h:f32,outline:bool|{
-                c.round_rect((x+p(dx-w/2.),y+p(dy-h/2.),x+p(dx+w/2.),y+p(dy+h/2.)),p(1.4),ink,ink,1.,outline.then_some(hair));
-            };
-            match i {
-                0=>for (dx,dy) in [(-3.,-5.),(3.,0.),(-1.,5.)]{box_at(0.,dy,14.,1.5,false);box_at(dx,dy,4.,4.,false);},
-                1=>{box_at(0.,-2.,15.,10.,true);box_at(0.,5.,9.,1.8,false);},
-                2=>for (dx,dy) in [(0.,-5.),(5.,0.),(-5.,0.),(0.,5.)]{box_at(dx,dy,5.,5.,false);},
-                3=>{box_at(0.,0.,16.,11.,true);box_at(-4.,0.,5.,1.5,false);box_at(-4.,0.,1.5,5.,false);box_at(4.,0.,3.,3.,false);},
-                4=>for dx in [-4.,4.]{for dy in [-4.,4.]{box_at(dx,dy,6.,6.,true);}},
-                5=>for (dx,h) in [(-5.,6.),(0.,14.),(5.,10.)]{box_at(dx,6.-h/2.,3.,h,false);},
-                _=>{box_at(0.,0.,13.,13.,true);box_at(0.,0.,6.,6.,false);}
-            }
-        }
+        let centre = px((x0 + x1) / 2.0) - tw / 2;
+        // The pill is the name's own, as far as its tab's room goes.
+        let reach = (tw as f32 / 2.0 + p(14.0)).min(p((x1 - x0) / 2.0 - 1.0));
+        let pill = (p((x0 + x1) / 2.0) - reach, p(tab_top + 1.0), p((x0 + x1) / 2.0) + reach, p(tab_bottom - 1.0));
         if i == v.tab {
-            let inset = 6.0 + (x1-x0)*0.35*(1.-ease);
-            c.shade((p(x0 + inset), p(tab_bottom - 1.0), p(x1 - inset), p(tab_bottom + 3.0)),
-                theme::PINK, theme::PINK, 1.0, 1.0);
-            c.text_mid(centre, tab_mid, &name, face, theme::TEXT, false);
+            c.chosen_pill(pill);
+            c.text_mid(centre, tab_mid, &name, face, look::TEXT_MAIN, false);
         } else {
-            let fill = if v.hover_tab == Some(i) { theme::TEXT } else { theme::LABEL };
-            c.text_mid(centre, tab_mid, &name, face, fill, false);
-            if i + 1 < n && i + 1 != v.tab && (only.is_none() || slot_of(i + 1).is_some()) {
-                c.shade(
-                    (
-                        p(x1) - hair / 2.0,
-                        p(tab_top + 9.0),
-                        p(x1) + hair / 2.0,
-                        p(tab_bottom - 9.0),
-                    ),
-                    theme::MUTED,
-                    theme::MUTED,
-                    0.6,
-                    0.6,
-                );
+            let over = v.hover_tab == Some(i);
+            if over {
+                c.pill(pill, look::PILL, HOVER);
             }
+            c.text_mid(centre, tab_mid, &name, face, if over { look::TEXT_MAIN } else { look::TEXT_SECOND }, false);
         }
     }
-    c.shade(
-        (p(LIST_LEFT), p(124.0 + g.shift), p(w - LIST_LEFT), p(124.0 + g.shift) + hair),
-        theme::BORDER,
-        theme::BORDER,
-        0.8,
-        0.8,
-    );
+    c.separator(p(LIST_LEFT), p(w - LIST_LEFT), p(124.0 + g.shift).round());
+    } else {
+        let n=v.tabs.len().max(1);
+        let face=headline(18.,k);
+        let labels:Vec<_>=v.tabs.iter().map(|name| name.to_uppercase()).collect();
+        let widths:Vec<_>=labels.iter().map(|name| (c.text_width(name,face) as f32/k+27.).clamp(63.,218.)).collect();
+        let mut first=0;
+        let mut used=0.;
+        let room=w-136.;
+        for (i,&wide) in widths.iter().enumerate().take(v.tab+1) {
+            used+=wide;
+            while first<i && used>room {used-=widths[first]; first+=1;}
+        }
+        let mut x=66.;
+        for (i,&wide) in widths.iter().enumerate().skip(first) {
+            if x+wide>w-65. {break;}
+            let active=i==v.tab;
+            let outer=(p(x),p(57.),p(x+wide-5.),p(85.));
+            ribbon(&mut c,outer,look::TEXT_MAIN,if active {1.} else if v.hover_tab==Some(i) {0.40} else {0.18});
+            if !active {
+                ribbon(&mut c,(outer.0+1.,outer.1+1.,outer.2-1.,outer.3-1.),INK,0.27);
+            }
+            let label=cut(&mut c,&labels[i],face,px(wide-14.));
+            let dx=px(x+wide/2.)-c.text_width(&label,face)/2;
+            c.text_mid(dx,px(71.),&label,face,if active {INK} else {look::TEXT_MAIN},false);
+            hits.tabs.push((i,rect(x,56.,x+wide,86.)));
+            x+=wide;
+        }
+        for (pos,key,target) in [(24.,v.prev_key.as_str(),(v.tab+n-1)%n),(x+6.,v.next_key.as_str(),(v.tab+1)%n)] {
+            keycap(&mut c,(p(pos),p(61.),p(pos+30.),p(81.)),key,font(12.,true),p(4.));
+            hits.tabs.push((target,rect(pos,55.,pos+34.,87.)));
+        }
+    }
 
     // The list: the rows, fewer over the action bar.
     let listed: Vec<usize> = (0..v.rows.len()).collect();
@@ -1207,7 +1339,7 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
         .iter()
         .copied()
         .filter(|&i| matches!(v.rows[i], MenuRow::Setting { .. }))
-        .take(v.quick)
+        .take(if g.dock { v.quick } else { 0 })
         .collect();
     // The heading over the cards is the cards' own: not a line of the list.
     let last_card = cards.last().copied();
@@ -1227,62 +1359,70 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
     } else {
         shown.saturating_sub((cards_h / ROW_H).ceil() as usize).max(1)
     };
+    let tag_face = font(12.0, false);
+    // One size for all of them: the largest at which each value fits its card.
+    let card_room = px((g.list_right - list_left - 2.0 * CARD_GAP) / 3.0 - 28.0);
+    let card_size = [22.0, 20.0, 18.5, 17.0].into_iter().find(|&size| {
+        let face = font(size, true);
+        cards.iter().all(|&i| match &v.rows[i] {
+            MenuRow::Setting { value, toggle: None, .. } => c.text_size(value, face).0 <= card_room,
+            _ => true,
+        })
+    });
     for (n, &i) in cards.iter().enumerate() {
         let MenuRow::Setting { label, value, tone, toggle, tags, dim, .. } = &v.rows[i] else {
             continue;
         };
-        let cw = (g.list_right - LIST_LEFT - 2.0 * CARD_GAP) / 3.0;
-        let x0 = LIST_LEFT + (n % 3) as f32 * (cw + CARD_GAP);
+        let cw = (g.list_right - list_left - 2.0 * CARD_GAP) / 3.0;
+        let x0 = list_left + (n % 3) as f32 * (cw + CARD_GAP);
         let y0 = g.list_top + (n / 3) as f32 * (card_h + CARD_GAP);
         let (x1, y1) = (x0 + cw, y0 + card_h);
         let picked = v.picked == i;
-        c.round_rect((p(x0), p(y0), p(x1), p(y1)), p(5.0), theme::GRAPH_BG, theme::GRAPH_BG, 1.0, None);
-        if picked {
-            c.round_rect((p(x0), p(y0), p(x1), p(y1)), p(5.0), theme::PINK, theme::CYAN, 0.35, None);
-            c.shade((p(x0), p(y0 + 2.0), p(x0 + 4.0), p(y1 - 2.0)), theme::PINK, theme::PINK, 1.0, 1.0);
-        }
-        c.round_rect(
-            (p(x0), p(y0), p(x1), p(y1)),
-            p(5.0),
-            if picked { theme::PINK } else { theme::DIVIDER },
-            if picked { theme::CYAN } else { theme::DIVIDER },
-            1.0,
-            Some(hair),
-        );
+        // A card: lower glass; the one picked has the chosen row's fill and the accent around it.
+        let card = (p(x0), p(y0), p(x1), p(y1));
+        let fill = if picked { look::SELECTION } else { look::GLASS_LOW };
+        c.round_down(card, p(10.0), fill, fill, 1.0, 1.0);
+        c.rim(card, p(10.0), if picked { look::ACCENT } else { look::SEPARATOR }, 1.0, 1.0);
         let small = font(14.0, false);
         let name = cut(&mut c, label, small, px(cw - 28.0));
-        c.text_mid(px(x0 + 14.0), px(y0 + if compact { 18.0 } else { 20.0 }), &name, small, if *dim { theme::MUTED } else { theme::LABEL }, false);
-        let colour = if *dim { theme::MUTED } else { tone_colour(*tone) };
-        let shown_value = match toggle {
-            Some(_) => value.clone(),
-            None if picked && v.editing => format!("< {value} >"),
-            None => value.clone(),
-        };
+        c.text_mid(px(x0 + 14.0), px(y0 + if compact { 18.0 } else { 20.0 }), &name, small, if *dim { look::TEXT_THIRD } else { look::TEXT_SECOND }, false);
+        // Taken (left and right change it): the value in the accent, an arrow either side of it.
+        let taken = picked && v.editing && toggle.is_none();
+        let colour = if *dim { look::TEXT_THIRD } else if taken { look::ACCENT } else { tone_colour(*tone) };
+        let value_mid = y0 + if compact { 48.0 } else { 52.0 };
+        // What is off or on has its switch at the card's right.
+        if let Some(on) = toggle {
+            switch_at(&mut c, (x1 - 54.0, value_mid - 11.0), k, *on, *dim);
+        }
+        let (lead, trail) = if taken { (18.0, 18.0) } else if toggle.is_some() { (0.0, 50.0) } else { (0.0, 0.0) };
+        let value_x = px(x0 + 14.0 + lead);
         // As large as fits on one line; else two lines, smaller (cut only past that).
-        let room = px(cw - 28.0);
-        let one = [22.0, 20.0, 18.5].into_iter().map(|size| font(size, true)).find(|&face| c.text_size(&shown_value, face).0 <= room);
-        match one {
-            Some(face) => {
-                c.text_mid(px(x0 + 14.0), px(y0 + if compact { 48.0 } else { 52.0 }), &shown_value, face, colour, false);
-            }
+        let room = px(cw - 28.0 - lead - trail);
+        let one = [card_size.unwrap_or(22.0), 20.0, 18.5, 17.0].into_iter().map(|size| font(size, true)).find(|&face| c.text_size(value, face).0 <= room);
+        let value_end = match one {
+            Some(face) => value_x + c.text_mid(value_x, px(value_mid), value, face, colour, false),
             None => {
                 let face = font(17.0, true);
-                let (first, second) = two_lines(&mut c, &shown_value, face, room);
-                c.text_mid(px(x0 + 14.0), px(y0 + 43.0), &first, face, colour, false);
+                let (first, second) = two_lines(&mut c, value, face, room);
+                c.text_mid(value_x, px(y0 + 43.0), &first, face, colour, false);
                 let second = cut(&mut c, &second, face, room);
-                c.text_mid(px(x0 + 14.0), px(y0 + 64.0), &second, face, colour, false);
+                c.text_mid(value_x, px(y0 + 64.0), &second, face, colour, false);
+                value_x + room
             }
+        };
+        if taken {
+            chevron(&mut c, (p(x0 + 14.0 + 5.0), p(value_mid)), p(9.0), (-1.0, 0.0), thin, colour);
+            chevron(&mut c, (value_end as f32 + p(12.0), p(value_mid)), p(9.0), (1.0, 0.0), thin, colour);
         }
         let mut tx = px(x0 + 14.0);
-        let tag_face = font(12.0, true);
         for (word, mark) in tags.iter().take(2) {
-            let tw = c.text_size(word, tag_face).0 + px(14.0);
+            let tw = c.text_size(word, tag_face).0 + px(16.0);
             if tx + tw > px(x1 - 10.0) {
                 break;
             }
             let (ty0, ty1) = (px(y0 + 74.0), px(y0 + 94.0));
-            c.round_rect((tx as f32, ty0 as f32, (tx + tw) as f32, ty1 as f32), p(3.0), mark_colour(*mark), mark_colour(*mark), 0.9, Some(hair));
-            c.text_mid(tx + px(7.0), (ty0 + ty1) / 2, word, tag_face, mark_colour(*mark), false);
+            c.rim((tx as f32, ty0 as f32, (tx + tw) as f32, ty1 as f32), (ty1 - ty0) as f32 / 2.0, mark_colour(*mark), TAG_RIM, 1.0);
+            c.text_mid(tx + px(8.0), (ty0 + ty1) / 2, word, tag_face, mark_colour(*mark), false);
             tx += tw + px(6.0);
         }
         hits.rows.push((i, rect(x0, y0, x1, y1), None, None));
@@ -1291,6 +1431,14 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
     let picked_at = listed.iter().position(|&i| i == v.picked);
     let top_row = list_top(v.top, picked_at, total, shown);
     hits.list = (v.tab, top_row, total, shown);
+    // Keep pointer targets in the same snapshot as the painted geometry.
+    let mut item = 0;
+    hits.items = v.rows.iter().map(|row| {
+        let index = item;
+        item += usize::from(!matches!(row, MenuRow::Heading(_)));
+        index
+    }).collect();
+    let (label_face, value_face) = (font(17.0, false), font(17.0, false));
     for (slot, (i, row)) in listed
         .iter()
         .map(|&i| (i, &v.rows[i]))
@@ -1301,42 +1449,38 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
         let top = list_top_at + slot as f32 * ROW_H;
         let mid = px(top + ROW_H / 2.0);
         let picked = v.picked == i;
-        let (label, value, tone, toggle, place, pending, dim, tags, kind) = match row {
+        // The line under a row, a little in from its ends. The row over the one picked has none: that one's fill ends it.
+        let under = (picked_at != Some(top_row + slot + 1)).then(|| p(top + ROW_H).round() - 1.0);
+        let (label, value, tone, toggle, place, pending, dim, tags, kind, slide) = match row {
             MenuRow::Heading(name) => {
-                // A section: its name small and muted, a hairline under it.
                 let primary = i == 0 && v.presets.is_some();
                 if primary {
+                    // The page's own name, and beside it the button that sets everything to what the PC can take.
                     let focused = v.shortcut == Some(Hit::Optimize);
-                    let x = g.list_right - 160.0;
-                    c.round_rect((p(x), p(top + 3.0), p(g.list_right), p(top + 37.0)), p(6.0),
-                        theme::CYAN, theme::CYAN, 1.0, (!focused).then_some(hair));
-                    let face = font(15.0, true);
-                    let label = cut(&mut c, &v.optimize_label, face, px(150.0));
-                    let left = px(x + 80.0) - c.text_size(&label, face).0 / 2;
-                    c.text_mid(left, px(top + 20.0), &label, face, if focused {theme::BG} else {theme::CYAN}, false);
+                    // (As wide as its words, where they are longer than in English.)
+                    let face = font(14.0, true);
+                    let wide = (c.text_size(&v.optimize_label, face).0 as f32 / k + 32.0).clamp(160.0, 280.0);
+                    let x = g.list_right - wide;
+                    let button = (p(x), p(top + 3.0), p(g.list_right), p(top + 37.0));
+                    if focused {
+                        c.pill(button, look::ACCENT, 1.0);
+                    } else {
+                        plain_button(&mut c, button);
+                    }
+                    let label = cut(&mut c, &v.optimize_label, face, px(wide - 24.0));
+                    let left = px(x + wide / 2.0) - c.text_size(&label, face).0 / 2;
+                    c.text_mid(left, px(top + 20.0), &label, face, if focused { look::ON_PRIMARY } else { look::TEXT_MAIN }, false);
                     hits.shortcuts.push((Hit::Optimize, rect(x, top, g.list_right, top + ROW_H)));
+                    let face = font(22.0, true);
+                    let name = cut(&mut c, name, face, px(x - list_left - 32.0));
+                    c.text_mid(px(list_left + 16.0), px(top + 20.0), &name, face, look::TEXT_MAIN, false);
+                } else {
+                    // A section: its name in small capitals, a line under it.
+                    spaced(&mut c, px(list_left + 16.0), px(top + ROW_H / 2.0 + 7.0), &name.to_uppercase(), headline(20.,k), look::TEXT_MAIN, 0);
+                    if let Some(y) = under {
+                        c.separator(p(list_left + 16.0), p(g.list_right - 16.0), y);
+                    }
                 }
-                let face = font(if primary { 22.0 } else { 14.0 }, true);
-                c.text_mid(
-                    px(LIST_LEFT + 16.0),
-                    px(top + ROW_H / 2.0 + 6.0),
-                    name,
-                    face,
-                    if primary { theme::TEXT } else { theme::MUTED },
-                    false,
-                );
-                c.shade(
-                    (
-                        p(LIST_LEFT),
-                        p(top + ROW_H) - hair,
-                        p(g.list_right),
-                        p(top + ROW_H),
-                    ),
-                    theme::PINK,
-                    theme::BORDER,
-                    0.5,
-                    0.9,
-                );
                 continue;
             }
             MenuRow::Setting {
@@ -1349,183 +1493,128 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
                 dim,
                 tags,
                 kind,
-            } => (label, value, *tone, *toggle, *place, *pending, *dim, tags, *kind),
+                slide,
+            } => (label, value, *tone, *toggle, *place, *pending, *dim, tags, *kind, *slide),
         };
         if i == 1 && let Some((selected, names)) = &v.presets && !names.is_empty() {
-            let face = font(14.0, true);
-            let widths: Vec<f32> = names.iter().map(|n| c.text_size(n, face).0 as f32 / k + 24.0).collect();
-            let spare = g.list_right - LIST_LEFT - widths.iter().sum::<f32>();
-            let mut edge = LIST_LEFT;
+            // The presets: one strip of lower glass, the one that counts in the chosen tab's pill.
+            let strip = (p(list_left), p(top + 3.0), p(g.list_right), p(top + ROW_H - 3.0));
+            c.pill(strip, look::GLASS_LOW, 1.0);
+            c.rim(strip, p(ROW_H / 2.0 - 3.0), look::SEPARATOR, 1.0, 1.0);
+            if picked {
+                c.focus(strip, p(ROW_H / 2.0 - 3.0), k);
+            }
+            let span = g.list_right - list_left - 8.0;
+            // Each as wide as its name, in a smaller face while they do not all fit; past the smallest they give way by as much as each has.
+            let mut size = 14.0;
+            let (face, widths, spare) = loop {
+                let face = font(size, true);
+                let widths: Vec<f32> = names.iter().map(|n| c.text_size(n, face).0 as f32 / k + 20.0).collect();
+                let spare = span - widths.iter().sum::<f32>();
+                if spare >= 0.0 || size <= 11.0 {
+                    break (face, widths, spare);
+                }
+                size -= 0.5;
+            };
+            let mut edge = list_left + 4.0;
             for (index, name) in names.iter().enumerate() {
-                let unit = if spare < 0.0 { (g.list_right - LIST_LEFT) / names.len() as f32 }
+                let unit = if spare < 0.0 { widths[index] * span / (span - spare) }
                     else { widths[index] + spare / names.len() as f32 };
                 let x = edge;
                 edge += unit;
                 let active = index == *selected;
-                let fill = if active { theme::PINK } else { theme::MENU_BG };
-                let bounds = (p(x + 1.0), p(top + 3.0), p(x + unit - 1.0), p(top + ROW_H - 3.0));
-                c.round_rect(bounds, p(5.0), fill, fill, 1.0, None);
-                let name = cut(&mut c, name, face, px(unit - 8.0));
+                if active {
+                    c.chosen_pill((p(x), p(top + 7.0), p(x + unit), p(top + ROW_H - 7.0)));
+                }
+                let name = cut(&mut c, name, face, px(unit - 12.0));
                 let left = px(x + unit / 2.0) - c.text_size(&name, face).0 / 2;
-                c.text_mid(left, mid, &name, face, if active { theme::BG } else { theme::TEXT }, false);
+                c.text_mid(left, mid, &name, face, if active { look::TEXT_MAIN } else { look::TEXT_SECOND }, false);
                 hits.shortcuts.push((Hit::Preset(index), rect(x, top, x + unit, top + ROW_H)));
-            }
-            if picked {
-                c.round_rect((p(LIST_LEFT), p(top), p(g.list_right), p(top + ROW_H)), p(6.0),
-                    theme::CYAN, theme::CYAN, 1.0, Some(hair));
             }
             continue;
         }
         if picked {
-            c.shade(
-                (
-                    p(LIST_LEFT),
-                    p(top + 1.0),
-                    p(g.list_right),
-                    p(top + ROW_H - 1.0),
-                ),
-                (71, 37, 101),
-                (53, 27, 77),
-                0.95*ease,
-                0.95*ease,
-            );
-            c.shade(
-                (
-                    p(LIST_LEFT),
-                    p(top + 1.0),
-                    p(LIST_LEFT + 4.0),
-                    p(top + ROW_H - 1.0),
-                ),
-                theme::CYAN,
-                theme::CYAN,
-                1.0,
-                1.0,
-            );
-        } else {
-            c.shade(
-                (
-                    p(LIST_LEFT),
-                    p(top + ROW_H) - hair,
-                    p(g.list_right),
-                    p(top + ROW_H),
-                ),
-                theme::BORDER,
-                theme::BORDER,
-                0.9,
-                0.9,
-            );
+            c.shade((p(list_left),p(top),p(g.list_right),p(top+ROW_H)),(255,254,255),(225,199,224),1.,0.92);
+        } else if let Some(y)=under {
+            c.shade((p(list_left),y,p(g.list_right),y+thin*0.55),look::TEXT_MAIN,look::TEXT_MAIN,0.28,0.09);
         }
-        let ink = if dim {
-            theme::MUTED
-        } else if picked {
-            theme::TEXT
-        } else {
-            theme::LABEL
-        };
-        let face = font(19.0, picked);
-        let colour = if dim { theme::MUTED } else if picked && toggle.is_none() { theme::CYAN } else { tone_colour(tone) };
-        let label_x = px(LIST_LEFT + 16.0);
+        let ink=if picked {INK} else if dim {(190,160,193)} else {look::TEXT_MAIN};
+        let choosing=picked && v.choosing.is_some();
+        let colour=if picked {INK} else if dim {(190,160,193)} else {tone_colour(tone)};
+        let label_x = px(list_left + 16.0);
         let right = g.list_right - 16.0;
         let mut back = None;
         let value_left = match toggle {
             Some(on) => {
-                let (x0, x1) = (right - 48.0, right);
-                let (t0, t1) = (top + ROW_H / 2.0 - 12.0, top + ROW_H / 2.0 + 12.0);
-                if on {
-                    c.round_rect(
-                        (p(x0), p(t0), p(x1), p(t1)),
-                        p(12.0),
-                        theme::PINK,
-                        theme::CYAN,
-                        1.0,
-                        None,
-                    );
-                    c.round_rect(
-                        (p(x1 - 21.0), p(t0 + 3.0), p(x1 - 3.0), p(t1 - 3.0)),
-                        p(9.0),
-                        theme::TEXT,
-                        theme::TEXT,
-                        1.0,
-                        None,
-                    );
-                } else {
-                    c.round_rect(
-                        (p(x0), p(t0), p(x1), p(t1)),
-                        p(12.0),
-                        theme::MUTED,
-                        theme::MUTED,
-                        0.2,
-                        None,
-                    );
-                    c.round_rect(
-                        (p(x0), p(t0), p(x1), p(t1)),
-                        p(12.0),
-                        theme::MUTED,
-                        theme::MUTED,
-                        1.0,
-                        Some(p(1.5)),
-                    );
-                    c.round_rect(
-                        (p(x0 + 4.0), p(t0 + 4.0), p(x0 + 20.0), p(t1 - 4.0)),
-                        p(8.0),
-                        theme::MUTED,
-                        theme::MUTED,
-                        1.0,
-                        None,
-                    );
-                }
-                px(x0 - 14.0) - c.text_mid(px(x0 - 14.0), mid, value, face, colour, true)
+                let x0 = right - 40.0;
+                switch_at(&mut c, (x0, top + ROW_H / 2.0 - 11.0), k, on, dim);
+                px(x0 - 12.0) - c.text_mid(px(x0 - 12.0), mid, value, value_face, colour, true)
             }
             None if kind == RowKind::Action => {
-                // A button: the word in a pill, filled while the row is picked.
+                // A button: the word in a pill, the accent's while the row is picked.
                 let word_face = font(13.0, true);
                 let tw = c.text_size(value, word_face).0 as f32 / k + 28.0;
                 let (x0, x1) = (right - tw, right);
-                let (t0, t1) = (top + ROW_H / 2.0 - 13.0, top + ROW_H / 2.0 + 13.0);
-                let ink = if dim { theme::MUTED } else if picked { theme::BG } else { theme::CYAN };
-                if picked && !dim {
-                    c.round_rect((p(x0), p(t0), p(x1), p(t1)), p(13.0), theme::PINK, theme::CYAN, 1.0, None);
+                let pill = (p(x0), p(top + ROW_H / 2.0 - 13.0), p(x1), p(top + ROW_H / 2.0 + 13.0));
+                if value.is_empty() {
+                    // (A row that only goes back: nothing to press.)
+                } else if picked && !dim {
+                    c.pill(pill, look::ACCENT, 1.0);
                 } else {
-                    c.round_rect((p(x0), p(t0), p(x1), p(t1)), p(13.0), theme::CYAN, theme::CYAN, 0.08, None);
-                    c.round_rect((p(x0), p(t0), p(x1), p(t1)), p(13.0), ink, ink, 0.9, Some(p(1.5)));
+                    c.pill(pill, look::GLASS_LOW, 1.0);
+                    c.rim(pill, p(13.0), if dim { look::SEPARATOR } else { look::CONTROL_RIM }, 1.0, 1.0);
                 }
+                let ink = if dim { look::TEXT_THIRD } else if picked { look::ON_PRIMARY } else { look::TEXT_MAIN };
                 c.text_mid(px(x1 - 14.0), mid, value, word_face, ink, true);
                 px(x0)
             }
             None => {
-                c.text_mid(px(right), mid, ">", face, colour, true);
-                c.text_mid(px(right - 26.0), mid, "<", face, colour, true);
+                // The arrows that step it back and on.
+                let arrow = if picked { INK } else if dim { look::TEXT_THIRD } else if choosing { ROSE } else { look::TEXT_MAIN };
+                chevron(&mut c, (p(right - 5.0), p(top + ROW_H / 2.0)), p(9.0), (1.0, 0.0), thin, arrow);
                 back = Some(((p(right - 40.0)) as u32, (p(right - 14.0)) as u32));
-                let mut end = px(right - 48.0);
-                if let Some((at, of)) = place {
-                    let count = format!("{at}/{of}");
-                    end -= c.text_mid(
-                        end,
-                        mid,
-                        &count,
-                        font(13.0, false),
-                        if picked { theme::LABEL } else { theme::MUTED },
-                        true,
-                    ) + px(12.0);
+                // A row that opens a page or does something has no value to step through: the one arrow says where it leads.
+                let opens = matches!(value.trim(), "" | ">" | "\u{203a}");
+                if !opens {
+                    chevron(&mut c, (p(right - 31.0), p(top + ROW_H / 2.0)), p(9.0), (-1.0, 0.0), thin, arrow);
                 }
-                let shown = cut(&mut c, value, face, px(if g.dock { 220.0 } else if v.expert { 330.0 } else { 405.0 }));
-                end - c.text_mid(end, mid, &shown, face, colour, true)
+                let mut end = px(right - 48.0);
+                let shown = if opens { String::new() } else { cut(&mut c, value, value_face, px(if g.dock { 220.0 } else if v.expert { 330.0 } else { 405.0 })) };
+                match slide.filter(|_| !dim && !g.dock) {
+                    Some(at) => {
+                        // A value on a scale: where it lies on it, the value in a column of its own right of that.
+                        let column = (c.text_size(&shown, value_face).0 as f32 / k + 16.0).max(72.0);
+                        c.text_mid(end, mid, &shown, value_face, colour, true);
+                        let x1 = right - 48.0 - column;
+                        let x=p(x1-112.); let y=mid as f32; let at=x+p(112.)*at.clamp(0.,1.);
+                        c.shade((x,y-p(4.),p(x1),y+p(4.)),INK,INK,0.6,0.6);
+                        c.shade((x,y-p(3.),at,y+p(3.)),ROSE,ROSE,1.,1.);
+                        c.fill_rect((at-p(2.)) as u32,(y-p(7.)) as u32,(at+p(2.)) as u32,(y+p(7.)) as u32,ROSE);
+                        px(x1 - 112.0)
+                    }
+                    None => {
+                        if let Some((at, of)) = place {
+                            let count = format!("{at}/{of}");
+                            end -= c.text_mid(end, mid, &count, font(14.0, false), ink, true) + px(12.0);
+                        }
+                        end - c.text_mid(end, mid, &shown, value_face, colour, true)
+                    }
+                }
             }
         };
         // The tags, right to left before the value.
-        let tag_face = font(12.0, true);
         let mut value_left = value_left;
         let mut tag_span: Option<(u32, u32)> = None;
         for (word, mark) in tags.iter().rev() {
-            let tw = c.text_size(word, tag_face).0 + px(14.0);
+            let tw = c.text_size(word, tag_face).0 + px(16.0);
             let x1 = value_left - px(10.0);
             let x0 = x1 - tw;
             if x0 < label_x + px(160.0) {
                 break;
             }
             let (ty0, ty1) = (px(top + ROW_H / 2.0 - 10.0), px(top + ROW_H / 2.0 + 10.0));
-            c.round_rect((x0 as f32, ty0 as f32, x1 as f32, ty1 as f32), p(3.0), mark_colour(*mark), mark_colour(*mark), 0.9, Some(hair));
-            c.text_mid(x0 + px(7.0), mid, word, tag_face, mark_colour(*mark), false);
+            c.rim((x0 as f32, ty0 as f32, x1 as f32, ty1 as f32), (ty1 - ty0) as f32 / 2.0, mark_colour(*mark), TAG_RIM, 1.0);
+            c.text_mid(x0 + px(8.0), mid, word, tag_face, mark_colour(*mark), false);
             tag_span = Some((x0.max(0) as u32, tag_span.map_or(x1.max(0) as u32, |(_, r)| r)));
             value_left = x0;
         }
@@ -1535,42 +1624,18 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
         } else {
             label.clone()
         };
-        let name = cut(&mut c, &name, face, room);
-        c.text_mid(label_x, mid, &name, face, ink, false);
+        let name = cut(&mut c, &name.replace("DARNER", "AizenVI").replace("Darner", "AizenVI"), label_face, room);
+        c.text_mid(label_x, mid, &name, label_face, ink, false);
         hits.rows
-            .push((i, rect(LIST_LEFT, top, g.list_right, top + ROW_H), back, tag_span));
+            .push((i, rect(list_left, top, g.list_right, top + ROW_H), back, tag_span));
     }
-    // A scroll bar when not every row fits.
+    // A thin scroll bar when not every row fits.
     if total > shown {
         let (top, height) = (list_top_at, shown as f32 * ROW_H);
-        c.round_rect(
-            (
-                p(g.list_right + 6.0),
-                p(top),
-                p(g.list_right + 9.0),
-                p(top + height),
-            ),
-            p(1.5),
-            theme::BORDER,
-            theme::BORDER,
-            1.0,
-            None,
-        );
+        c.pill((p(g.list_right + 7.0), p(top), p(g.list_right + 9.0), p(top + height)), look::SEPARATOR, 1.0);
         let part = height * shown as f32 / total as f32;
         let at = top + height * top_row as f32 / total as f32;
-        c.round_rect(
-            (
-                p(g.list_right + 5.0),
-                p(at),
-                p(g.list_right + 10.0),
-                p(at + part),
-            ),
-            p(2.5),
-            theme::PINK,
-            theme::CYAN,
-            1.0,
-            None,
-        );
+        c.pill((p(g.list_right + 6.0), p(at), p(g.list_right + 10.0), p(at + part)), look::TEXT_THIRD, 1.0);
     }
 
     // Beside the list: what the row picked is and does.
@@ -1581,9 +1646,9 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
         // The column: over the note's line above the buttons.
         px(g.menus_top - 30.0)
     } else if v.bar.is_none() {
-        px(g.foot_line - 10.0)
+        px(g.foot_line - 24.0)
     } else {
-        px(g.menus_top - 12.0)
+        px(g.menus_top - 30.0)
     };
     // The column stacks the cards under the list, the description under them; no gap
     // between the description and the cards at the foot (anth_iv, 12-17).
@@ -1595,82 +1660,84 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
     if let Some(waiting) = &v.waiting {
         let height = px(46.0);
         let (y0, y1) = match stack { Some(t) => (t, t + height), None => (floor - height, floor) };
-        c.round_rect((left as f32, y0 as f32, right as f32, y1 as f32), p(5.0), theme::GRAPH_BG, theme::GRAPH_BG, 1.0, None);
-        c.round_rect((left as f32, y0 as f32, right as f32, y1 as f32), p(5.0), theme::AMBER, theme::AMBER, 0.8, Some(hair));
+        let card = (left as f32, y0 as f32, right as f32, y1 as f32);
+        c.round_down(card, p(10.0), look::GLASS_LOW, look::GLASS_LOW, 1.0, 1.0);
+        c.rim(card, p(10.0), look::WARNING, 0.7, 1.0);
         let title = format!("{} ({})", waiting.title, waiting.rows.len());
-        let tw = c.text_mid(left + px(12.0), y0 + px(14.0), &title, card_face, theme::AMBER, false);
+        let tw = c.text_mid(left + px(12.0), y0 + px(14.0), &title, card_face, look::WARNING, false);
         let how = cut(&mut c, &waiting.how, line_face, right - left - tw - px(36.0));
-        c.text_mid(left + px(24.0) + tw, y0 + px(14.0), &how, line_face, theme::LABEL, false);
+        c.text_mid(left + px(24.0) + tw, y0 + px(14.0), &how, line_face, look::TEXT_THIRD, false);
         let rows = cut(&mut c, &waiting.rows.join(", "), line_face, right - left - px(24.0));
-        c.text_mid(left + px(12.0), y0 + px(33.0), &rows, line_face, theme::TEXT, false);
+        c.text_mid(left + px(12.0), y0 + px(33.0), &rows, line_face, look::TEXT_MAIN, false);
         match stack.as_mut() { Some(t) => *t = y1 + px(8.0), None => floor = y0 - px(8.0) }
     }
     if let Some(live) = &v.live {
         let height = px(if live.memory.is_some() { 58.0 } else { 34.0 });
         let (y0, y1) = match stack { Some(t) => (t, t + height), None => (floor - height, floor) };
         if g.dock || y0 > px(g.about_top + 160.0) {
-            c.round_rect((left as f32, y0 as f32, right as f32, y1 as f32), p(5.0), theme::GRAPH_BG, theme::GRAPH_BG, 1.0, None);
-            c.round_rect((left as f32, y0 as f32, right as f32, y1 as f32), p(5.0), theme::DIVIDER, theme::DIVIDER, 1.0, Some(hair));
+            let card = (left as f32, y0 as f32, right as f32, y1 as f32);
+            c.round_down(card, p(10.0), look::GLASS_LOW, look::GLASS_LOW, 1.0, 1.0);
+            c.rim(card, p(10.0), look::SEPARATOR, 1.0, 1.0);
             // One line: the title, the figure and what it is; the memory under it.
-            let tw = c.text_mid(left + px(12.0), y0 + px(17.0), &live.title, card_face, theme::MUTED, false);
+            let tw = c.text_mid(left + px(12.0), y0 + px(17.0), &live.title, card_face, look::TEXT_THIRD, false);
+            // (A number that changes while it is looked at: every figure in its cell, so that nothing beside it moves.)
             let big = font(20.0, true);
-            let fw = c.text_mid(left + px(22.0) + tw, y0 + px(17.0), &live.figure, big, theme::MINT, false);
+            let high = c.text_size(&live.figure, big).1;
+            let fw = c.figures(left + px(22.0) + tw, y0 + px(17.0) - high / 2, &live.figure, big, look::TEXT_MAIN, 0, false);
             let rest = cut(&mut c, &live.line, line_face, right - left - tw - fw - px(46.0));
-            c.text_mid(left + px(32.0) + tw + fw, y0 + px(17.0), &rest, line_face, theme::LABEL, false);
+            c.text_mid(left + px(32.0) + tw + fw, y0 + px(17.0), &rest, line_face, look::TEXT_SECOND, false);
             if let Some(full) = live.memory {
-                let (bx0, bx1, by) = (left + px(12.0), right - px(12.0), y0 + px(31.0));
-                c.round_rect((bx0 as f32, by as f32, bx1 as f32, (by + px(6.0)) as f32), p(3.0), theme::DIVIDER, theme::DIVIDER, 1.0, None);
-                let fill = bx0 + ((bx1 - bx0) as f32 * full.clamp(0.0, 1.0)) as i32;
-                if fill > bx0 + px(6.0) {
-                    c.round_rect((bx0 as f32, by as f32, fill as f32, (by + px(6.0)) as f32), p(3.0), theme::PINK, theme::CYAN, 1.0, None);
-                }
-                let warning=if live.memory_full {format!("High VRAM • {}",live.memory_line)}else{live.memory_line.clone()};
+                c.progress(((left + px(12.0)) as f32, (right - px(12.0)) as f32, (y0 + px(34.0)) as f32), k, full);
+                let warning=if live.memory_full {format!("{} • {}",say("High VRAM"),live.memory_line)}else{live.memory_line.clone()};
                 let memory = cut(&mut c, &warning, font(13.0, false), right - left - px(24.0));
-                c.text_mid(left + px(12.0), y0 + px(47.0), &memory, font(13.0, false), if live.memory_full{theme::AMBER}else{theme::MUTED}, false);
+                c.text_mid(left + px(12.0), y0 + px(47.0), &memory, font(13.0, false), if live.memory_full { look::WARNING } else { look::TEXT_THIRD }, false);
             }
             match stack.as_mut() { Some(t) => *t = y1 + px(8.0), None => floor = y0 - px(8.0) }
         }
     }
     let graph_room = match stack { Some(t) => floor - t > px(260.), None => floor > px(g.about_top + 280.) };
     if !v.graph.is_empty() && graph_room {
+        // Three small graphs, each the accent on lower glass with its name before it.
         let y = stack.unwrap_or(floor - px(88.));
-        for (j,(name,ink)) in [("Frame ms",theme::CYAN),("GPU %",theme::PINK),("VRAM %",theme::MINT)].into_iter().enumerate() {
-            let mid=y+px(12.+j as f32*25.);
-            c.text_mid(left,mid,name,font(13.,true),ink,false);
-            let step=(right-left-px(84.)) as f32/48.;
-            for (i,sample) in v.graph.iter().enumerate() {
-                let x=(left+px(84.)) as f32+i as f32*step;
-                let h=p(19.)*(sample[j]/if j==0 {50.}else{100.}).clamp(0.,1.);
-                let base=(mid+px(10.)) as f32;
-                c.shade((x,base-h,x+step*0.8,base),ink,ink,1.,1.);
+        for (j, name) in ["Frame ms", "GPU %", "VRAM %"].into_iter().enumerate() {
+            let mid = y + px(12. + j as f32 * 25.);
+            c.text_mid(left, mid, &say(name), font(12., false), look::TEXT_THIRD, false);
+            let (from, to) = ((left + px(84.)) as f32, right as f32);
+            c.round_down((from - p(3.), (mid - px(11.)) as f32, to, (mid + px(11.)) as f32), p(4.), look::GLASS_LOW, look::GLASS_LOW, 1., 1.);
+            let step = (to - from - p(3.)) / 48.;
+            for (i, sample) in v.graph.iter().enumerate() {
+                let x = from + i as f32 * step;
+                let h = p(18.) * (sample[j] / if j == 0 { 50. } else { 100. }).clamp(0., 1.);
+                let base = (mid + px(9.)) as f32;
+                c.shade((x, base - h, x + step * 0.8, base), look::ACCENT, look::ACCENT, 1., 1.);
             }
         }
         match stack.as_mut() { Some(t) => *t = y + px(96.), None => floor = y }
     }
-    let head = font(23.0, true);
+    let head = headline(23.,k);
     let mut top = stack.map_or(px(g.about_top), |t| t + px(10.0));
     if v.preview && !g.dock && v.question.is_none() && v.bar.as_ref().is_none_or(|b|b.open.is_none()) && floor>px(440.) {
-        hits.window=Some(rect(g.about_left,140.,w-36.,242.));
-        let hold = if v.tools_key == "T" { "Hold V for fullscreen" } else { "Hold L3 for fullscreen" };
-        c.text_mid(left,px(256.),&format!("Live scene    •    {hold}"),font(14.,true),theme::CYAN,false);
+        // The game itself shows in a window of the box (`paint_scaled` cuts it out): a line around it, and under it what it is.
+        let window = rect(g.about_left, 140., w - 36., 242.);
+        hits.window = Some(window);
+        let [x0, y0, x1, y1] = window.map(|at| at as f32);
+        c.rim((x0 - 1.0, y0 - 1.0, x1 + 1.0, y1 + 1.0), p(8.0) + 1.0, look::CONTROL_RIM, 1.0, 1.0);
+        let hold = say(if v.tools_key == "T" { "Hold V for fullscreen" } else { "Hold L3 for fullscreen" });
+        c.dot((left as f32 + p(4.0), p(257.0)), p(8.0), look::ACCENT);
+        let said = c.text_mid(left + px(16.0), px(256.), &say("Live scene"), font(13., true), look::TEXT_MAIN, false);
+        c.text_mid(left + px(28.0) + said, px(256.), &hold, font(13., false), look::TEXT_THIRD, false);
         top=px(274.);
     }
-    for line in wrapped(&mut c, &v.about_title, head, right - left) {
+    for line in wrapped(&mut c, &v.about_title.to_uppercase().replace("DARNER", "AIZENVI"), head, right - left) {
         let lh = c.text_size(&line, head).1;
         if top + lh > floor {
             break;
         }
-        c.text_mid(left, top + lh / 2, &line, head, theme::TEXT, false);
+        c.text_mid(left, top + lh / 2, &line, head, look::TEXT_MAIN, false);
         top += lh;
     }
     top += px(8.0);
-    c.shade(
-        (left as f32, top as f32, right as f32, top as f32 + hair),
-        theme::PINK,
-        theme::CYAN,
-        0.9,
-        0.9,
-    );
+    c.shade((left as f32,top as f32,right as f32,top as f32+thin),ROSE,ROSE,1.,0.05);
     top += px(14.0);
     let body = font(17.0, false);
     // The row's values keep their room (up to five lines, the marked one among them): a long
@@ -1679,15 +1746,16 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
     let value_room = if value_rows > 0 { value_rows * (c.text_size("0", body).1 + px(2.0)) + px(8.0) } else { 0 };
     let text_floor = (floor - value_room).max(top);
     // The parts of the description, in order: text, colour, gap after.
-    let mut parts: Vec<(&str, Rgb, i32)> = vec![(v.about.as_str(), theme::LABEL, px(10.0))];
+    let mut parts: Vec<(&str, Rgb, i32)> = vec![(v.about.as_str(), look::TEXT_SECOND, px(10.0))];
     for note in &v.notes {
-        // The notes: the pink part, and after a tab plain help in the label's colour.
+        // The notes: a warning if one is marked so, else what the row does and when; after a tab more on it, quieter.
         let (lead, plain) = note.split_once('\t').unwrap_or((note, ""));
+        let (lead, ink) = lead.strip_prefix('!').map_or((lead, look::TEXT_SECOND), |lead| (lead, look::WARNING));
         if !lead.trim().is_empty() {
-            parts.push((lead, theme::AMBER, px(2.0)));
+            parts.push((lead, ink, px(2.0)));
         }
         if !plain.trim().is_empty() {
-            parts.push((plain, theme::CYAN, px(2.0)));
+            parts.push((plain, look::TEXT_THIRD, px(2.0)));
         }
     }
     let height_of = |c: &mut Canvas, face: Face| -> i32 {
@@ -1698,12 +1766,12 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
             })
             .sum()
     };
-    // The largest face it fits in, down to 13 points; else the smallest, cut with an ellipsis.
-    let text_face = [17.0, 15.5, 14.0, 13.0]
+    // The largest face it fits in, down to 12 points; else the smallest, cut with an ellipsis.
+    let text_face = [17.0, 15.5, 14.0, 13.0, 12.0]
         .into_iter()
         .map(|size| font(size, false))
         .find(|&face| top + height_of(&mut c, face) <= text_floor)
-        .unwrap_or_else(|| font(13.0, false));
+        .unwrap_or_else(|| font(12.0, false));
     // Every line with its colour and the gap after it (the last line of a part has its gap).
     let mut lines: Vec<(String, Rgb, i32)> = Vec::new();
     for &(text, colour, gap) in &parts {
@@ -1746,38 +1814,28 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
                 let lh = c.text_size(value, face).1;
                 let line = top + n as i32 * step;
                 if chosen {
-                    c.shade(
-                        (left as f32, line as f32, right as f32, (line + lh) as f32),
-                        theme::PINK,
-                        theme::CYAN,
-                        0.45,
-                        0.06,
-                    );
+                    // The one the keys are on: the chosen row's fill.
+                    c.round_down((left as f32, line as f32, right as f32, (line + lh) as f32), p(6.0), look::SELECTION, look::SELECTION, 1.0, 1.0);
                 }
                 if *current {
-                    c.shade(
-                        (
-                            left as f32,
-                            line as f32,
-                            (left + px(4.0)) as f32,
-                            (line + lh) as f32,
-                        ),
-                        theme::PINK,
-                        theme::PINK,
-                        1.0,
-                        1.0,
-                    );
+                    // The one that counts now: the accent's mark before it.
+                    c.round_down((left as f32, line as f32 + p(2.0), left as f32 + p(3.0), (line + lh) as f32 - p(2.0)), p(1.5), look::ACCENT, look::ACCENT, 1.0, 1.0);
                 }
-                let shown = cut(&mut c, value, face, right - left - px(14.0));
+                // More of them above or below than there is room for: a chevron at that end.
+                let (above, below) = (n == 0 && first > 0, n + 1 == fit && first + fit < v.values.len());
+                for (_, up) in [(above, -1.0), (below, 1.0)].into_iter().filter(|(more, _)| *more) {
+                    chevron(&mut c, (right as f32 - p(10.0), (line + lh / 2) as f32), p(8.0), (0.0, up), thin, look::TEXT_THIRD);
+                }
+                let shown = cut(&mut c, value, face, right - left - px(if above || below { 34.0 } else { 14.0 }));
                 c.text_mid(
                     left + px(14.0),
                     line + lh / 2,
                     &shown,
                     face,
                     if *current || chosen {
-                        theme::TEXT
+                        look::TEXT_MAIN
                     } else {
-                        theme::LABEL
+                        look::TEXT_SECOND
                     },
                     false,
                 );
@@ -1785,31 +1843,44 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
         }
     }
 
-    // The note, and where this build comes from.
+    // The foot. What a change did or wants, the keys, and the way to the tools.
     let foot = font(14.0, false);
-    if g.dock {
-        let note = cut(&mut c, &v.note, foot, px(w - 2.0 * LIST_LEFT));
-        c.text_mid(px(LIST_LEFT), px(g.menus_top - 14.0), &note, foot, theme::AMBER, false);
-    } else {
-    c.shade(
-        (
-            p(LIST_LEFT),
-            p(g.foot_line),
-            p(w - LIST_LEFT),
-            p(g.foot_line) + hair,
-        ),
-        theme::BORDER,
-        theme::BORDER,
-        1.0,
-        1.0,
-    );
-    let label = format!("{}   {}", v.tools_key, v.tools_label);
-    let link_w = c.text_mid(px(w-36.0),px(g.foot_text),&label,font(16.0,true),theme::CYAN,true);
+    let legend: Legend = (font(11.0, true), font(13.0, false), k);
+    let shown_key = say(v.tools_key);
+    let tools = (&*shown_key, v.tools_label.as_str());
     // On a pad the link is View's: Expert mode.
-    let link_hit = if v.tools_label == "Tools" { Hit::More } else { Hit::Expert };
-    hits.shortcuts.push((link_hit,rect(w-144.0,g.foot_line,w-16.0,h)));
-    let note = cut(&mut c, &v.note, foot, px(w - 72.0) - link_w - px(24.0));
-    c.text_mid(px(36.0), px(g.foot_text), &note, foot, theme::AMBER, false);
+    let link_hit = if v.tools_key == "T" { Hit::More } else { Hit::Expert };
+    if g.dock {
+        // (The column has the note over its buttons, and the link beside them, where the bar is drawn.)
+        let note = cut(&mut c, &v.note, foot, px(w - 2.0 * LIST_LEFT));
+        c.text_mid(px(LIST_LEFT), px(g.menus_top - 14.0), &note, foot, look::TEXT_SECOND, false);
+    } else {
+        c.separator(p(LIST_LEFT), p(w - LIST_LEFT), p(g.foot_line).round());
+        // The keys at the foot's right, each in its cap, the way to the tools last of them; what a change did at its left. Keys there
+        // is no room for beside the note are left out, from the last.
+        let mut keys: Vec<(&str, &str)> = v.hint.split("   ").filter_map(|part| part.trim().split_once(' ')).collect();
+        let link_w = key_and_word_width(&mut c, tools, legend);
+        let note_w = if v.note.is_empty() { 0 } else { px(16.0) + c.text_width(&v.note, foot) + px(28.0) };
+        let (room, gap) = (px(w - 72.0), px(20.0));
+        let mut widths: Vec<i32> = keys.iter().map(|&key| key_and_word_width(&mut c, key, legend)).collect();
+        while !keys.is_empty() && note_w + widths.iter().map(|wide| wide + gap).sum::<i32>() + link_w > room {
+            keys.pop();
+            widths.pop();
+        }
+        let mid = px(g.foot_text);
+        let link_x = px(w - 36.0) - link_w;
+        key_and_word(&mut c, link_x, mid, tools, legend, look::TEXT_SECOND);
+        hits.shortcuts.push((link_hit, [(link_x - px(10.0)).max(0).min(px(w - 144.0)) as u32, px(g.foot_line) as u32, px(w - 16.0) as u32, px(h) as u32]));
+        let mut x = link_x;
+        for (&key, &wide) in keys.iter().zip(&widths).rev() {
+            x -= gap + wide;
+            key_and_word(&mut c, x, mid, key, legend, look::TEXT_THIRD);
+        }
+        if !v.note.is_empty() {
+            c.dot((p(40.0), p(g.foot_text)), p(8.0), look::ACCENT);
+            let note = cut(&mut c, &v.note, foot, x - px(52.0) - px(20.0));
+            c.text_mid(px(52.0), mid, &note, foot, look::TEXT_SECOND, false);
+        }
     }
 
     // The action bar under the list, on one line, and its open menu over the list and the
@@ -1837,40 +1908,49 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
         }
         // The logs' zip too: players asked for it by a helper didn't find it at the end of Advanced.
         let (x0, x1) = at(406., 512., 128., 232.);
-        buttons.push((Hit::Bar(BarSpot::Zip), x0, x1, "Zip logs".to_owned(), if g.dock { t2 } else { t1 }));
+        buttons.push((Hit::Bar(BarSpot::Zip), x0, x1, say("Zip logs").into_owned(), if g.dock { t2 } else { t1 }));
         let (x0, x1) = at(520., 680., 380., w - 24.);
-        buttons.push((Hit::More, x0, x1, "More actions".to_owned(), t1));
+        buttons.push((Hit::More, x0, x1, say("More actions").into_owned(), t1));
         let (x0, x1) = at(700., 830., 24., 120.);
-        buttons.push((Hit::Bar(BarSpot::Close), x0, x1, "Close".to_owned(), t2));
+        buttons.push((Hit::Bar(BarSpot::Close), x0, x1, bar.close.clone(), t2));
         let (x0, x1) = at(840., 1098., 240., w - 78.);
-        buttons.push((Hit::Bar(BarSpot::Save), x0, x1, "Save changes".to_owned(), t2));
+        buttons.push((Hit::Bar(BarSpot::Save), x0, x1, say("Save changes").into_owned(), t2));
         let (x0, x1) = at(1102., 1152., w - 74., w - 24.);
         buttons.push((Hit::Bar(BarSpot::SaveMore), x0, x1, String::new(), t2));
         let open_from = bar.open.as_ref().map(|m| m.from);
-        for (target, x0, x1, label, top) in &buttons {
+        let face = font(15., true);
+        // Where the keys are, if on one of the save button's two parts.
+        let lit = match v.shortcut {
+            Some(Hit::Bar(spot)) => Some(spot),
+            _ => None,
+        };
+        for (n, (target, x0, x1, label, top)) in buttons.iter().enumerate() {
             let (x0, x1, top) = (*x0, *x1, *top);
-            let opened = matches!(target, Hit::Bar(spot) if open_from == Some(*spot));
-            let focused = v.shortcut == Some(*target) || opened;
-            let save_part = matches!(target, Hit::Bar(BarSpot::Save | BarSpot::SaveMore));
-            let primary = focused || (v.shortcut.is_none() && open_from.is_none() && save_part);
-            let ink = if focused { theme::WHITE } else if primary { theme::CYAN } else { theme::BORDER };
-            c.round_rect((p(x0),p(top),p(x1),p(top+BAR_H)),p(7.),ink,ink,1.,if primary{None}else{Some(hair)});
-            let text_ink = if primary { theme::BG } else { theme::TEXT };
-            if label.is_empty() {
-                // The chevron: a small downward triangle in the button's middle.
-                let (cx, cy) = ((x0 + x1) * 0.5, top + BAR_H * 0.5 - 2.0);
-                for i in 0..6 {
-                    let half = 6.0 - i as f32;
-                    let y = cy + i as f32;
-                    c.shade((p(cx - half), p(y), p(cx + half), p(y + 1.0)), text_ink, text_ink, 1.0, 1.0);
-                }
-            } else {
-                let face = font(16., true);
-                let label = cut(&mut c, label, face, px(x1 - x0 - 20.0));
-                let tx = px((x0+x1)*0.5) - c.text_size(&label, face).0/2;
-                c.text_mid(tx, px(top+BAR_H/2.), &label, face, text_ink, false);
-            }
             hits.shortcuts.push((*target, rect(x0,top,x1,top+BAR_H)));
+            let pill = (p(x0), p(top), p(x1), p(top + BAR_H));
+            let label = cut(&mut c, label, face, px(x1 - x0 - 24.0));
+            let tx = px((x0+x1)*0.5) - c.text_size(&label, face).0/2;
+            match target {
+                Hit::Bar(BarSpot::Save) => {
+                    // The first button: it and the chevron's part after it are one.
+                    let (_, m0, m1, ..) = buttons[n + 1];
+                    save_button(&mut c, pill, (p(m0), p(top), p(m1), p(top + BAR_H)), &label, tx, face, k, lit, open_from);
+                }
+                // (Drawn with the save button.)
+                Hit::Bar(BarSpot::SaveMore) => {}
+                _ => {
+                    // The one the keys are on is the accent's; one whose menu is open has the chosen tab's pill.
+                    let focused = v.shortcut == Some(*target);
+                    if focused {
+                        c.pill(pill, look::ACCENT, 1.0);
+                    } else if matches!(target, Hit::Bar(spot) if open_from == Some(*spot)) {
+                        c.chosen_pill(pill);
+                    } else {
+                        plain_button(&mut c, pill);
+                    }
+                    c.text_mid(tx, px(top+BAR_H/2.), &label, face, if focused { look::ON_PRIMARY } else { look::TEXT_MAIN }, false);
+                }
+            }
         }
         if let Some(menu) = &bar.open {
             let mut places = place_bar(&mut c, bar, v.text, k, &g);
@@ -1894,13 +1974,10 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
         draw_bar(&mut c, bar, &places, k, &mut hits);
         if g.dock {
             // The Tools link left of the lower line's buttons, where it fits.
-            let face = font(15.0, true);
-            let label = format!("{}   {}", v.tools_key, v.tools_label);
-            let lw = c.text_size(&label, face).0 as f32 / k;
+            let lw = key_and_word_width(&mut c, tools, legend) as f32 / k;
             let room = places.spots.iter().filter(|s| s.3 == g.bar_top).map(|s| s.1).fold(w, f32::min) - BAR_GAP;
             if LIST_LEFT + lw <= room {
-                c.text_mid(px(LIST_LEFT + 4.0), px(g.bar_top + BAR_H / 2.0), &label, face, theme::CYAN, false);
-                let link_hit = if v.tools_label == "Tools" { Hit::More } else { Hit::Expert };
+                key_and_word(&mut c, px(LIST_LEFT + 4.0), px(g.bar_top + BAR_H / 2.0), tools, legend, look::TEXT_SECOND);
                 hits.shortcuts.push((link_hit, rect(LIST_LEFT, g.bar_top, LIST_LEFT + lw + 8.0, g.bar_top + BAR_H)));
             }
         }
@@ -1909,7 +1986,7 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
         }
     }
 
-    // The reset question over the middle of the box.
+    // The reset question over the middle of the box: lower glass with the border of glass, which lets nothing through.
     if let Some(q) = &v.question {
         let half = (w / 2.0 - 16.0).min(300.0);
         let (x0, y0, x1, y1) = (
@@ -1918,64 +1995,39 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
             w / 2.0 + half,
             h / 2.0 + 110.0,
         );
-        c.round_rect(
-            (p(x0), p(y0), p(x1), p(y1)),
-            p(12.0),
-            theme::BG,
-            theme::ROW_HI,
-            1.0,
-            None,
-        );
-        c.round_rect(
-            (p(x0), p(y0), p(x1), p(y1)),
-            p(12.0),
-            theme::PINK,
-            theme::CYAN,
-            1.0,
-            Some(p(2.0)),
-        );
+        let panel = (p(x0), p(y0), p(x1), p(y1));
+        c.shade((0.0, 0.0, pw, ph), look::VEIL, look::VEIL, UNDER_DIALOG, UNDER_DIALOG);
+        c.round_down(panel, p(RADIUS), look::GLASS_LOW, look::GLASS_LOW, 1.0, 1.0);
+        c.glass_border(panel, p(RADIUS));
         c.text_mid(
             px(x0 + 28.0),
             px(y0 + 40.0),
             &q.title,
-            font(23.0, true),
-            theme::TEXT,
+            font(22.0, true),
+            look::TEXT_MAIN,
             false,
         );
         let mut at = px(y0 + 70.0);
         for line in wrapped(&mut c, &q.text, body, px(x1 - x0 - 56.0)) {
             let lh = c.text_size(&line, body).1;
-            c.text_mid(px(x0 + 28.0), at + lh / 2, &line, body, theme::LABEL, false);
+            c.text_mid(px(x0 + 28.0), at + lh / 2, &line, body, look::TEXT_SECOND, false);
             at += lh + px(2.0);
         }
         let face = font(15.0, true);
         let mut x = x1 - 28.0;
         for (word, filled) in [(&q.no, false), (&q.yes, true)] {
-            let bw = c.text_size(word, face).0 as f32 / k + 32.0;
+            let bw = c.text_size(word, face).0 as f32 / k + 36.0;
             let (bx0, by0, by1) = (x - bw, y1 - 64.0, y1 - 28.0);
             let mid = px((by0 + by1) / 2.0);
             hits.answers.push((filled, rect(bx0, by0, x, by1)));
+            // Yes is the first button; no, any other.
+            let button = (p(bx0), p(by0), p(x), p(by1));
             if filled {
-                c.round_rect(
-                    (p(bx0), p(by0), p(x), p(by1)),
-                    p(18.0),
-                    theme::PINK,
-                    theme::CYAN,
-                    1.0,
-                    None,
-                );
-                c.text_mid(px(bx0 + 16.0), mid, word, face, theme::BG, false);
+                c.first_button(button);
             } else {
-                c.round_rect(
-                    (p(bx0), p(by0), p(x), p(by1)),
-                    p(18.0),
-                    theme::LABEL,
-                    theme::LABEL,
-                    0.9,
-                    Some(p(1.5)),
-                );
-                c.text_mid(px(bx0 + 16.0), mid, word, face, theme::LABEL, false);
+                plain_button(&mut c, button);
             }
+            c.text_mid(px(bx0 + 18.0), mid, word, face, if filled { look::ON_PRIMARY } else { look::TEXT_MAIN }, false);
             x = bx0 - 12.0;
         }
     }
@@ -1985,20 +2037,22 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
         hits.typing = true;
         let half = (w / 2.0 - 16.0).min(330.0);
         let (x0, y0, x1, y1) = (w / 2.0 - half, h / 2.0 - 200.0, w / 2.0 + half, h / 2.0 + 200.0);
-        c.round_rect((p(x0), p(y0), p(x1), p(y1)), p(12.0), theme::BG, theme::ROW_HI, 1.0, None);
-        c.round_rect((p(x0), p(y0), p(x1), p(y1)), p(12.0), theme::PINK, theme::CYAN, 1.0, Some(p(2.0)));
-        c.text_mid(px(x0 + 24.0), px(y0 + 32.0), &tb.title, font(21.0, true), theme::TEXT, false);
+        let panel = (p(x0), p(y0), p(x1), p(y1));
+        c.shade((0.0, 0.0, pw, ph), look::VEIL, look::VEIL, UNDER_DIALOG, UNDER_DIALOG);
+        c.round_down(panel, p(RADIUS), look::GLASS_LOW, look::GLASS_LOW, 1.0, 1.0);
+        c.glass_border(panel, p(RADIUS));
+        c.text_mid(px(x0 + 24.0), px(y0 + 32.0), &tb.title, font(21.0, true), look::TEXT_MAIN, false);
         // The field, with a caret.
         let (fx0, fy0, fx1, fy1) = (x0 + 24.0, y0 + 56.0, x1 - 24.0, y0 + 96.0);
-        c.round_rect((p(fx0), p(fy0), p(fx1), p(fy1)), p(8.0), theme::LABEL, theme::LABEL, 0.9, Some(p(1.5)));
+        c.rim((p(fx0), p(fy0), p(fx1), p(fy1)), p(10.0), look::ACCENT, 1.0, 1.0);
         let face = font(17.0, false);
         let mut shown = format!("{}|", tb.text);
-        let room = px(fx1 - fx0 - 24.0);
+        let room = px(fx1 - fx0 - 28.0);
         while shown.chars().count() > 1 && c.text_size(&shown, face).0 > room {
             shown.remove(0);
         }
-        c.text_mid(px(fx0 + 12.0), px((fy0 + fy1) / 2.0), &shown, face, theme::TEXT, false);
-        // The keys: ten a line, the last line's five two wide.
+        c.text_mid(px(fx0 + 14.0), px((fy0 + fy1) / 2.0), &shown, face, look::TEXT_MAIN, false);
+        // The keys: ten a line, the last line's five two wide. The one the pad is on is the accent's.
         let (kx0, ky0) = (x0 + 24.0, fy1 + 16.0);
         let kw = (x1 - x0 - 48.0) / 10.0;
         let kh = 38.0;
@@ -2010,28 +2064,24 @@ fn render_in(v: &MenuView, height: u32, out_h: u32) -> Option<(Canvas, Hits)> {
             let (bx1, by1) = (bx0 + kw * span - 4.0, by0 + kh);
             hits.keys.push((i, rect(bx0, by0, bx1, by1)));
             let on = i == tb.at;
-            if on {
-                c.round_rect((p(bx0), p(by0), p(bx1), p(by1)), p(6.0), theme::PINK, theme::CYAN, 1.0, None);
-            } else {
-                c.round_rect((p(bx0), p(by0), p(bx1), p(by1)), p(6.0), theme::ROW_HI, theme::ROW_HI, 1.0, None);
-            }
+            let fill = if on { look::ACCENT } else { look::SELECTION };
+            c.round_down((p(bx0), p(by0), p(bx1), p(by1)), p(8.0), fill, fill, 1.0, 1.0);
             let tw = c.text_size(label, key_face).0 as f32 / k;
-            c.text_mid(px((bx0 + bx1) / 2.0 - tw / 2.0), px((by0 + by1) / 2.0), label, key_face, if on { theme::BG } else { theme::TEXT }, false);
+            c.text_mid(px((bx0 + bx1) / 2.0 - tw / 2.0), px((by0 + by1) / 2.0), label, key_face, if on { look::ON_PRIMARY } else { look::TEXT_MAIN }, false);
         }
         let hy = ky0 + 6.0 * (kh + 4.0) + 14.0;
         for (n, line) in wrapped(&mut c, &tb.hint, body, px(x1 - x0 - 48.0)).into_iter().enumerate() {
-            c.text_mid(px(x0 + 24.0), px(hy) + n as i32 * px(18.0), &line, body, theme::LABEL, false);
+            c.text_mid(px(x0 + 24.0), px(hy) + n as i32 * px(18.0), &line, body, look::TEXT_SECOND, false);
         }
     }
     Some((c, hits))
 }
 
-/// Whether a pixel is the box's ground (its dark gradient), which the game may show through.
+/// Whether a pixel is the box's ground, which the game may show through: the glass from its lighter top down to where that runs out
+/// (`look::GLASS_TOP` to `look::GLASS`), and what lies within three of it. Nothing else the box is drawn with lies there (the test below
+/// says so of each): the chosen row's fill does not, so it covers the game as the row picked always did.
 fn ground(r: u8, g: u8, b: u8) -> bool {
-    let near = |a: u8, lo: u8, hi: u8| (lo.saturating_sub(3)..=hi.saturating_add(3)).contains(&a);
-    near(r, theme::BG.0, theme::ROW_HI.0)
-        && near(g, theme::BG.1, theme::ROW_HI.1)
-        && near(b, theme::BG.2, theme::ROW_HI.2)
+    look::seen_through((r, g, b))
 }
 
 /// The menu painted for an output `width` x `height` as the overlay takes a painted picture:
@@ -2070,32 +2120,76 @@ fn paint_scaled(
         return paint_scaled(v, (width, height), fits);
     }
     let ground_alpha = ((100 - u32::from(v.see.min(100))) * 255 / 100) as u8;
-    let mut px = c.rgba(theme::BG, 0xFF);
-    if ground_alpha < 0xFF {
-        for p in &mut px {
-            if ground(p[0], p[1], p[2]) {
-                p[3] = ground_alpha;
+    let mut px = c.rgba(look::GLASS, 0xFF);
+    if ground_alpha < 0xFF && v.question.is_none() && v.text_box.is_none() {
+        if v.dock {
+            for pixel in &mut px {
+                if ground(pixel[0], pixel[1], pixel[2]) { pixel[3] = ground_alpha; }
+            }
+        } else {
+            let art = ART.lock().unwrap_or_else(|e| e.into_inner());
+            if (art.0, art.1) == (c.width as usize, c.height as usize) {
+                for (pixel,bg) in px.iter_mut().zip(art.2.chunks_exact(4)) {
+                    if pixel[..3] == [bg[2],bg[1],bg[0]] { pixel[3] = ground_alpha; }
+                }
             }
         }
     }
     if let Some([x,y,right,bottom])=hits.window {
+        // (Its corners are round, as the line around it is.)
+        let round = 8.0 * c.width as f32 / BOX_W;
         for row in y..bottom.min(c.height){
+            let from_end = ((row - y).min(bottom - 1 - row) as f32 + 0.5 - round).min(0.0);
+            let inset = (round - (round * round - from_end * from_end).max(0.0).sqrt()).round() as u32;
             let offset=(row*c.width) as usize;
-            for pixel in &mut px[offset+x as usize..offset+right.min(c.width) as usize]{pixel[3]=0;}
+            for pixel in &mut px[offset+(x+inset) as usize..offset+(right-inset).min(c.width) as usize]{pixel[3]=0;}
         }
     }
-    let r=(c.width/100).min(c.height/2);
-    for y in 0..r {
-        for x in 0..r {
-            if (r-x).pow(2)+(r-y).pow(2)>r*r {
-                for row in [y,c.height-1-y] {
-                    for col in [x,c.width-1-x] {px[(row*c.width+col) as usize][3]=0;}
-                }
-            }
-        }
+    // The box's corners, round and smoothed. (The column stands against the screen's edges and has none.)
+    if !v.dock && c.width < width && c.height < height {
+        round_out(&mut px, (c.width, c.height), RADIUS * c.width as f32 / BOX_W);
     }
     // Where the overlay puts it: the menu's place (the middle unless moved, `super::middle_at`).
     hits.output = (width, height);
     hits.at = super::middle_at((c.width, c.height), (width, height));
     Some(((c.width, c.height, px), hits))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The game shows through the ground alone: through none of what lies on it, the chosen row's fill least of all.
+    #[test]
+    fn only_the_ground_lets_the_game_through() {
+        let is = |c: Rgb| ground(c.0, c.1, c.2);
+        assert!(is(look::GLASS) && is(look::GLASS_TOP) && is(mix(look::GLASS, look::GLASS_TOP, 0.5)));
+        for (name, colour) in [
+            ("the ground under a dialog", mix(look::GLASS, look::VEIL, UNDER_DIALOG)),
+            ("its top under a dialog", mix(look::GLASS_TOP, look::VEIL, UNDER_DIALOG)),
+            ("the chosen row under a dialog", mix(look::SELECTION, look::VEIL, UNDER_DIALOG)),
+            ("the chosen row", look::SELECTION),
+            ("lower glass", look::GLASS_LOW),
+            ("a line", look::SEPARATOR),
+            ("a track", look::TRACK),
+            ("a control's outline", look::CONTROL_RIM),
+            ("the accent", look::ACCENT),
+            ("the accent, deeper", look::ACCENT_DEEP),
+            ("the text", look::TEXT_MAIN),
+            ("the quietest text", look::TEXT_THIRD),
+            ("a tab under the mouse", mix(look::GLASS_TOP, look::PILL, HOVER)),
+            ("the chosen tab", mix(look::GLASS, look::PILL, look::part(look::PILL_COVERS))),
+        ] {
+            assert!(!is(colour), "{name} {colour:?}");
+        }
+    }
+}
+
+#[test]
+fn pointer_uses_the_painted_row_and_tab() {
+    let mut hits=Hits { at:(280,190), list:(3,0,3,3), items:vec![0,0,1], ..Default::default() };
+    hits.rows.push((2,[24,200,710,244],None,None));
+    assert!(matches!(hits.hit((320,405)),Some(Hit::Row{row:2,item:1,tab:3,..})));
+    assert_eq!(hits.hit((20,20)),None);
+    assert_eq!((BOX_W,BOX_H),(1360.,700.));
 }

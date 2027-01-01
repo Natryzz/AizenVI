@@ -10,7 +10,7 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::f1::i18n;
-use super::page::{ACCENT, How, Page, QUIET, TEXT};
+use super::page::{ACCENT, How, Page, QUIET, Shape, TEXT};
 use super::waiting;
 
 /// How often it is looked how far it is.
@@ -87,18 +87,26 @@ impl Looks {
     }
 }
 
-const SIZE_OF: [f32; 2] = [30.0, 7.4];
+const SIZE_OF: [f32; 2] = [34.0, 7.9];
 
+/// A card of glass that covers what is under it: the small S, beside it what is being done, why the picture stands, and with the
+/// accent's dot how many are done.
 fn page(says: Says) -> Page {
     const MARGIN: f32 = 1.6;
-    const ROOM: f32 = SIZE_OF[0] - 2.0 * MARGIN;
+    /// Where the words begin, beside the S.
+    const LEFT: f32 = MARGIN + 2.15;
+    const ROOM: f32 = SIZE_OF[0] - LEFT - MARGIN;
     let mut page = Page::wide(SIZE_OF[0]);
     page.more(SIZE_OF[1]);
-    page.covers = 1.0;
-    page.fill([0.0, 0.0], [0.3, SIZE_OF[1]], ACCENT);
-    page.words([MARGIN, 0.8], [ROOM, 1.8], i18n::text(if says.builds { "building.build" } else { "building.load" }), How::of(TEXT).em(1.25).bold());
-    page.words([MARGIN, 2.7], [ROOM, 2.7], i18n::text("building.why"), How::of(QUIET).em(0.92).wrap());
-    page.words([MARGIN, 5.5], [ROOM, 1.4], i18n::format("building.done", &[&says.done]), How::of(TEXT));
+    (page.covers, page.round) = (1.0, 1.0);
+    page.shape([MARGIN, 1.3], [1.26, 1.38], Shape::Signature);
+    // (In a language in which it is long it is written smaller, not cut off.)
+    let what = i18n::text(if says.builds { "building.build" } else { "building.load" });
+    let em = (ROOM / super::paint::width(what, true)).clamp(0.8, 1.15);
+    page.words([LEFT, 1.05], [ROOM, 1.9], what, How::of(TEXT).em(em).bold());
+    page.words([LEFT, 3.1], [ROOM, 2.4], i18n::text("building.why"), How::of(QUIET).em(0.9).wrap());
+    page.shape([LEFT, 5.55], [0.45, 1.3], Shape::Dot(ACCENT));
+    page.words([LEFT + 0.95, 5.55], [ROOM - 0.95, 1.3], i18n::format("building.done", &[&says.done]), How::of(TEXT).em(0.95));
     page
 }
 
@@ -157,6 +165,7 @@ fn in_front() -> bool {
 }
 
 fn make() -> Option<HWND> {
+    // (Nothing looks for the window by this name.)
     let class: Vec<u16> = "darner-building".encode_utf16().chain([0]).collect();
     // SAFETY: plain creations, with texts that have an end; the window belongs to this thread.
     unsafe {
@@ -213,18 +222,23 @@ mod tests {
         }
     }
 
+    /// (With `DARNER_TEST_PICTURES` the window's picture is written there, to be looked at: as on a screen that shows everything as
+    /// large as it is, and on one that shows it twice as large.)
     #[test]
     fn it_says_which_of_the_two_it_is() {
+        use super::super::paint;
         for builds in [true, false] {
             let page = page(Says { builds, done: 312 });
             let text = page.text().join("|");
             assert!(text.contains("312") && !text.contains("building."), "{text}");
-            let ([w, h], texels) = super::super::paint::paint(&page, 24.0).unwrap();
-            // (To be looked at.)
-            if let Ok(path) = std::env::var("HUSTLER_TEST_PICTURE") {
-                let rgb: Vec<u8> = texels.iter().flat_map(|t| [(t >> 16) as u8, (t >> 8) as u8, *t as u8]).collect();
-                std::fs::write(format!("{path}.{builds}"), [format!("P6 {w} {h} 255\n").as_bytes(), &rgb].concat()).unwrap();
-            }
+            let (_, texels) = paint::paint(&page, 24.0).unwrap();
+            assert!(texels[texels.len() / 2] >> 24 == 255 && texels[0] == 0, "it covers what is under it, but for its round corners");
         }
+        paint::tests::pictured(|language, lines, em| {
+            for (name, builds) in [("crea", true), ("carga", false)] {
+                let (size, texels) = paint::paint(&page(Says { builds, done: 312 }), em * 16.0 / 16.875).unwrap();
+                paint::tests::picture(&format!("building-{name}-{language}-{lines}"), size, &texels, 24);
+            }
+        });
     }
 }

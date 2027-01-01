@@ -105,7 +105,7 @@ fn entry(section: &'static str, key: &str, value: impl Into<String>) -> Entry {
 /// Start options of the menu that are what shows right now, not a value the
 /// file keeps.
 fn not_kept(key: &str) -> bool {
-    key == "panel_shown"
+    key == "panel_shown" || key == "show_launcher"
 }
 
 /// What the F10 menu has now, as entries, every excluded key left out.
@@ -223,7 +223,7 @@ pub(super) fn parse(text: &str) -> Result<Vec<Line>, String> {
     let version = header("version")
         .and_then(|v| v.parse::<u32>().ok())
         .filter(|_| header("format").is_none_or(|f| f.eq_ignore_ascii_case(FORMAT)))
-        .ok_or_else(|| "not a settings file made by the export (no [darner-settings] version)".to_owned())?;
+        .ok_or_else(|| "not a settings file made by the export (its header has no version)".to_owned())?;
     if version == 0 || version > VERSION {
         return Err(format!("version {version} is not one this build reads (it reads up to {VERSION})"));
     }

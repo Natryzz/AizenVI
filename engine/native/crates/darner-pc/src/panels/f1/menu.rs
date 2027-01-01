@@ -13,6 +13,12 @@ use crate::panels::f1::base::gpu::overlay;
 use crate::panels::f1::base::modules::gameinput::mouse;
 
 use super::{Pick, State, share, state};
+use crate::panels::words::{say, with};
+
+/// A control's name in the language shown.
+fn control_name(key: &str) -> String {
+    crate::panels::f1::base::core::i18n::text(&format!("look.bind.{key}")).to_owned()
+}
 
 /// The menu's actions, as bits of what is held.
 pub const UP: u32 = 1;
@@ -197,8 +203,8 @@ pub(super) fn console_fixed() -> bool {
 
 /// The see-through choices of the new look's background, in percent.
 pub(super) const SEES: [u8; 9] = [0, 10, 20, 30, 40, 50, 60, 70, 80];
-/// Darner's: a fifth of the game shows through.
-pub(super) const SEE_DEFAULT: u8 = 20;
+/// A tenth of the game shows through. (Darner's is a fifth: over a bright scene the smaller texts were hard to read.)
+pub(super) const SEE_DEFAULT: u8 = 10;
 
 /// How much of the game shows through the new look, in percent.
 pub(super) fn see(s: &State) -> u8 {
@@ -370,9 +376,9 @@ fn move_menu(s: &mut State, keys: &[u8], fresh: &[u8], pad: u32, before_pad: u32
     crate::panels::f1::base::gpu::overlay::set_menu_position(x, y);
     set_value(s, "menu_position", Some(&format!("{x},{y}")));
     s.menu.note = Some(if (x, y) == (50, 50) {
-        "Menu in the middle. Ctrl + arrows (pad: View + d-pad) move it.".to_owned()
+        say("Menu in the middle. Ctrl + arrows (pad: View + d-pad) move it.").into_owned()
     } else {
-        format!("Menu moved ({x}% across, {y}% down). Ctrl + Home puts it back in the middle.")
+        with("Menu moved ({}% across, {}% down). Ctrl + Home puts it back in the middle.", &[&x, &y])
     });
     true
 }
@@ -509,24 +515,23 @@ pub fn input_with_state(held: u32, pad_buttons: u32, raw_vks: &[u8]) -> bool {
             let meta = mouse::CONTROLS[rb.control_idx.min(mouse::CONTROLS.len() - 1)];
             // Esc cancels, except on the Menu and Pause rows, where it is the key asked for.
             if vk == 0x1B && !matches!(meta.key, "menu" | "pause") {
-                s.menu.note = Some("Rebind cancelled.".to_owned());
+                s.menu.note = Some(say("Rebind cancelled.").into_owned());
             } else if vk == 0x2E {
                 match mouse::clear_control(meta.key) {
                     Ok(path) => {
-                        s.menu.note = Some(format!(
+                        s.menu.note = Some(with(
                             "Cleared {} (saved to {}).",
-                            meta.label,
-                            path.file_name().unwrap_or_default().to_string_lossy()
+                            &[&control_name(meta.key), &path.file_name().unwrap_or_default().to_string_lossy()],
                         ));
                     }
                     Err(e) => {
-                        s.menu.note = Some(format!("Cleared {} (save failed: {e}).", meta.label));
+                        s.menu.note = Some(with("Cleared {} (save failed: {}).", &[&control_name(meta.key), &e]));
                     }
                 }
             } else {
                 let bound = if rb.add { mouse::add_control_key(meta.key, vk) } else { mouse::rebind_control(meta.key, vk) };
                 let shared = mouse::rows_sharing_key(meta.key, vk);
-                let also = if shared.is_empty() { String::new() } else { format!(" Also on: {}.", shared.join(", ")) };
+                let also = if shared.is_empty() { String::new() } else { with(" Also on: {}.", &[&shared.join(", ")]) };
                 match bound {
                     Ok((name, path)) => {
                         tracing::info!(
@@ -535,17 +540,13 @@ pub fn input_with_state(held: u32, pad_buttons: u32, raw_vks: &[u8]) -> bool {
                             name,
                             path.display()
                         );
-                        s.menu.note = Some(format!(
-                            "Bound {} -> {name} (saved to {}).{also}",
-                            meta.label,
-                            path.file_name().unwrap_or_default().to_string_lossy()
-                        ));
+                        s.menu.note = Some(with(
+                            "Bound {} -> {} (saved to {}).",
+                            &[&control_name(meta.key), &name, &path.file_name().unwrap_or_default().to_string_lossy()],
+                        ) + &also);
                     }
                     Err(e) => {
-                        s.menu.note = Some(format!(
-                            "Bound {} live, but could not save controls.ini ({e}).",
-                            meta.label
-                        ));
+                        s.menu.note = Some(with("Bound {} live, but could not save controls.ini ({}).", &[&control_name(meta.key), &e]));
                     }
                 }
             }
@@ -755,7 +756,6 @@ pub fn input_with_state(held: u32, pad_buttons: u32, raw_vks: &[u8]) -> bool {
     // The mouse on Darner's menu (the new look): clicks and the wheel.
     if s.menu.open && super::look::mouse(s) {
         super::look::studio::animate(s,true);
-        super::look::studio::remember(s);
         if s.menu.open {show(s);}
     } else if s.menu.open && super::look::studio::animate(s,false) {show(s);}
     true

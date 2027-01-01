@@ -430,14 +430,14 @@ pub(super) const STARTS: &[Start] = &[
     Start {
         key: "perf_overlay",
         store: Store::Menu,
-        values: &[("0", "menu.choice.off"), ("mini", "look.perf.small"), ("1", "look.perf.medium"), ("large", "look.perf.large")],
+        values: &[("0", "menu.choice.off"), ("mini", "look.perf.small"), ("1", "look.perf.medium")],
         first: Some("DARNER_PERF_OVERLAY"),
     },
     Start { key: "advisor", store: Store::Menu, values: ON_OFF, first: Some("DARNER_NO_ADVISOR") },
     Start {
         key: "panel_shown",
         store: Store::Menu,
-        values: &[("0", "menu.choice.off"), ("mini", "look.perf.small"), ("1", "look.perf.medium"), ("large", "look.perf.large")],
+        values: &[("0", "menu.choice.off"), ("mini", "look.perf.small"), ("1", "look.perf.medium")],
         first: None,
     },
     Start {
@@ -886,6 +886,7 @@ pub(super) const STARTS: &[Start] = &[
     Start { key: "rain_range", store: Store::Menu, values: ON_OFF, first: Some("DARNER_RAIN_RANGE") },
     Start { key: "record_guard", store: Store::Menu, values: ON_OFF, first: Some("DARNER_RECORD_GUARD") },
     Start { key: "skip_title_asserts", store: Store::Menu, values: OFF_ON, first: Some("DARNER_SKIP_TITLE_ASSERTS") },
+    Start { key: "show_launcher", store: Store::Menu, values: OFF_ON, first: None },
 ];
 
 /// Darner's rows whose feature this build does not have yet: shown dimmed,
@@ -943,6 +944,9 @@ pub fn start_rows() -> Vec<StartRow> {
 /// The index of a start option's value as kept (0, the default, when not kept).
 pub(super) fn current(s: &State, i: usize) -> usize {
     let o = &STARTS[i];
+    if o.key == "show_launcher" {
+        return usize::from(crate::panels::dashboard::marker().is_ok_and(|p| p.is_file()));
+    }
     if o.key == "panel_shown" {
         // (What shows now: F9 changes it too.)
         return crate::panels::f1::base::gpu::overlay::perf::size() as usize;
@@ -1306,6 +1310,13 @@ pub(super) fn pick(s: &mut State, i: usize, to: usize) {
 pub(super) fn set(s: &mut State, i: usize, to: usize) {
     let o = &STARTS[i];
     let value = o.values[to].0;
+    if o.key == "show_launcher" {
+        use crate::panels::dashboard;
+        if let Err(err) = dashboard::marker().and_then(|p| dashboard::save(&p, value == "1")) {
+            s.menu.note = Some(format!("AizenVI: {err}"));
+        }
+        return;
+    }
     if o.key == "panel_shown" {
         // At once and not kept: the panel at the start is `perf_overlay`'s.
         crate::panels::f1::base::gpu::overlay::perf::set_size(crate::panels::f1::base::gpu::overlay::perf::Size::of(to as u32));

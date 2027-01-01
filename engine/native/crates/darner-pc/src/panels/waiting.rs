@@ -19,7 +19,8 @@ use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_RETURN, VK_SPACE};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-use super::page::{ACCENT, CHOSEN, EDGE, How, LINE, Page, QUIET, Side, TEXT};
+use super::f1::i18n;
+use super::page::{ACCENT, FAINT, How, INK, Page, QUIET, Shape, Side, TEXT};
 use super::paint::{Canvas, paint};
 
 /// What the player wants.
@@ -146,63 +147,55 @@ fn anew() {
 // ---- What stands in it -------------------------------------------------------------------------------------------------------------------
 
 /// Its size, in the height of its text; how far everything is from its edges; and where one can press.
-const SIZE_OF: [f32; 2] = [36.0, 16.4];
+const SIZE_OF: [f32; 2] = [36.0, 18.0];
 const MARGIN: f32 = 2.2;
-const BUTTON: [[f32; 2]; 2] = [[MARGIN, 12.2], [8.6, 2.5]];
-const CLOSE: [[f32; 2]; 2] = [[SIZE_OF[0] - 3.4, 0.6], [2.8, 2.2]];
-
-/// Which Darner this is: what a player is asked for first when something goes wrong here.
-const VERSION: &str = match option_env!("DARNER_BUILD_ID") {
-    Some(id) => id,
-    None => "dev",
-};
+/// (The first button: 36 lines of 1080 high.)
+const BUTTON: [[f32; 2]; 2] = [[SIZE_OF[0] - MARGIN - 11.5, 13.95], [11.5, 2.25]];
+const CLOSE: [[f32; 2]; 2] = [[SIZE_OF[0] - MARGIN - 1.55, 0.8], [2.3, 2.3]];
 
 /// The height of its text on a screen that shows everything as large as it is.
 const EM: f32 = 16.0;
 
+/// Deep black that runs down into the night's blue, as the launcher's own window of this has it: the small S and whose it is, what is
+/// being done and why, how far it is on a thin bar, how long the rest takes, and the first button to go on without waiting. Its words are
+/// the ones the launcher's window has (`preload.*`), in the player's language.
 fn page(now: &Now, over: Spot) -> Page {
     const ROOM: f32 = SIZE_OF[0] - 2.0 * MARGIN;
-    let mut page = Page::wide(SIZE_OF[0]);
-    page.more(SIZE_OF[1]);
-    // (A window of its own, over whatever there is.)
-    page.covers = 1.0;
-    page.words([MARGIN, 1.0], [ROOM / 2.0, 1.4], "DARNER", How::of(ACCENT).em(0.8).bold());
-    page.words([MARGIN + ROOM / 2.0, 1.0], [ROOM / 2.0 - 2.0, 1.4], VERSION, How::of(QUIET).em(0.8).at(Side::Right));
-    let mark = How::of(if over == Spot::Close { TEXT } else { QUIET }).em(1.4).at(Side::Middle);
-    page.words(CLOSE[0], CLOSE[1], "\u{d7}", mark);
-    page.words([MARGIN, 2.7], [ROOM, 2.4], "Preparing graphics programs", How::of(TEXT).em(1.6).bold());
-    let why = "This happens at the first start and after a new graphics driver. It keeps the game from stuttering while you play.";
-    page.words([MARGIN, 5.3], [ROOM, 2.9], why, How::of(QUIET).wrap());
-    let part = if now.begins { 1.0 } else { now.part };
-    page.fill([MARGIN, 8.8], [ROOM, 0.5], LINE);
-    if part > 0.0 {
-        page.fill([MARGIN, 8.8], [ROOM * part, 0.5], ACCENT);
+    // (Once the game starts there is nothing to press: the window is only as high as what is left to say.)
+    let mut page = Page::window([SIZE_OF[0], if now.begins { 14.6 } else { SIZE_OF[1] }]);
+    page.signed([MARGIN, 1.25]);
+    if over == Spot::Close {
+        page.shape(CLOSE[0], CLOSE[1], Shape::Round(9.0, TEXT, 0.15));
     }
+    page.words(CLOSE[0], CLOSE[1], "\u{d7}", How::of(if over == Spot::Close { TEXT } else { QUIET }).em(1.35).at(Side::Middle));
+    page.shape([MARGIN, 3.75], [ROOM, 0.1], Shape::Line);
+    page.words([MARGIN, 4.6], [ROOM, 2.4], i18n::text("preload.title"), How::of(TEXT).em(1.6).bold());
+    page.words([MARGIN, 7.25], [ROOM, 2.7], i18n::text("preload.description"), How::of(QUIET).wrap());
+    let part = if now.begins { 1.0 } else { now.part };
+    page.shape([MARGIN, 10.5], [ROOM, 0.6], Shape::Progress(part));
     if now.begins {
-        page.words([MARGIN, 9.7], [ROOM, 1.5], "The game is starting\u{2026}", How::of(TEXT).bold());
+        page.words([MARGIN, 11.45], [ROOM, 1.5], i18n::text("profiles.launching"), How::of(TEXT).bold());
         return page;
     }
-    page.words([MARGIN, 9.7], [ROOM / 2.0, 1.5], format!("{} %", (part * 100.0) as u32), How::of(TEXT).bold());
-    page.words([MARGIN + ROOM / 2.0, 9.7], [ROOM / 2.0, 1.5], how_long(now.left), How::of(QUIET).at(Side::Right));
-    page.fill(BUTTON[0], BUTTON[1], if over == Spot::Button { ACCENT } else { EDGE });
+    page.words([MARGIN, 11.45], [ROOM / 2.0, 1.5], format!("{} %", (part * 100.0) as u32), How::of(TEXT).bold());
+    page.words([MARGIN + ROOM / 2.0, 11.45], [ROOM / 2.0, 1.5], how_long(now.left), How::of(QUIET).at(Side::Right));
     let [[x, y], [w, h]] = BUTTON;
-    if over != Spot::Button {
-        page.fill([x + 0.07, y + 0.07], [w - 0.14, h - 0.14], CHOSEN);
+    if over == Spot::Button {
+        // (The pointer is over it: a ring of the accent around it.)
+        page.shape([x - 0.19, y - 0.19], [w + 0.38, h + 0.38], Shape::Round(9.0, ACCENT, 1.0));
     }
-    page.words([x, y], [w, h], "Play now", How::of(TEXT).bold().at(Side::Middle));
-    let then = "The game may stutter where it is new to you. The rest is prepared at the next start.";
-    page.words([x + w + 1.2, y - 0.1], [ROOM - w - 1.2, h + 0.3], then, How::of(QUIET).em(0.88).wrap());
+    page.shape(BUTTON[0], BUTTON[1], Shape::First);
+    page.words([x + 0.8, y], [w - 1.6, h], i18n::text("preload.play_now"), How::of(INK).bold().at(Side::Middle));
+    page.words([MARGIN, y - 0.45], [ROOM - w - 1.6, 3.15], i18n::text("preload.play_now_description"), How::of(FAINT).em(0.82).wrap());
     page
 }
 
+/// How long the rest takes, as it was worked out; nothing while that is not known.
 fn how_long(left: Option<Duration>) -> String {
-    match left.map(|l| l.as_secs()) {
-        None => "working out how long it takes".into(),
-        Some(0..60) => "less than a minute left".into(),
-        Some(seconds) => {
-            let minutes = seconds.div_ceil(60);
-            format!("about {minutes} minute{} left", if minutes == 1 { "" } else { "s" })
-        }
+    match left.map(|l| l.as_secs().div_ceil(60)) {
+        None => String::new(),
+        Some(0 | 1) => i18n::text("preload.progress.minute_left").into(),
+        Some(minutes) => i18n::format("preload.progress.minutes_left", &[&minutes]),
     }
 }
 
@@ -227,7 +220,8 @@ pub(super) fn em(window: HWND) -> f32 {
 
 fn make() -> Option<HWND> {
     let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    let (class, name) = (wide("darner-waiting"), wide("Darner"));
+    // (Nothing looks for the window by its class. Its name is the game's own window's, which comes after it.)
+    let (class, name) = (wide("darner-waiting"), wide("AIZEN"));
     // SAFETY: plain creations, with texts that have an end; the window belongs to this thread.
     unsafe {
         let module = GetModuleHandleW(null());
@@ -254,12 +248,16 @@ fn make() -> Option<HWND> {
         }
         let size = SIZE_OF.map(|n| (n * em(window)).ceil() as i32);
         let at = [(r.left + r.right - size[0]) / 2, (r.top + r.bottom - size[1]) / 2];
+        // (A test's window keeps out of the way of whoever works at this PC: left of the first screen, and not in front.)
+        let at = if cfg!(test) { [-960 - size[0] / 2, at[1]] } else { at };
         SetWindowPos(window, null_mut(), at[0], at[1], 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         WINDOW.store(window as isize, Release);
         crate::system::iconed(window);
         show(window);
-        ShowWindow(window, SW_SHOW);
-        SetForegroundWindow(window);
+        ShowWindow(window, if cfg!(test) { SW_SHOWNOACTIVATE } else { SW_SHOW });
+        if !cfg!(test) {
+            SetForegroundWindow(window);
+        }
         Some(window)
     }
 }
@@ -361,32 +359,65 @@ mod tests {
 
     #[test]
     fn it_says_how_far_it_is_and_how_long_it_takes() {
+        // (The words are the languages' files': read here as English has them, whatever this PC speaks.)
+        let words = |now: &Now| i18n::in_english(|| page(now, Spot::None).text().join("|"));
         let is = Now { part: 0.439, left: Some(Duration::from_secs(341)), begins: false };
-        let text = page(&is, Spot::None).text().join("|");
-        for part in ["43 %", "about 6 minutes left", "Play now"] {
+        let text = words(&is);
+        for part in ["AIZEN", "43 %", "about 6 min left", "Play now"] {
             assert!(text.contains(part), "{part}: {text}");
         }
-        let long = |s| how_long(Some(Duration::from_secs(s)));
-        assert_eq!([long(0), long(59), long(60), long(61)], ["less than a minute left", "less than a minute left", "about 1 minute left", "about 2 minutes left"]);
+        assert!(!text.contains("preload."), "{text}");
+        let long = |s| i18n::in_english(|| how_long(Some(Duration::from_secs(s))));
+        assert_eq!([long(0), long(59), long(60), long(61)], ["about a minute left", "about a minute left", "about a minute left", "about 2 min left"]);
+        assert_eq!(how_long(None), "", "nothing is said of it before it is known");
         // Nothing to press when the game starts, and everything is done.
-        let text = page(&Now { begins: true, ..is }, Spot::None).text().join("|");
-        assert!(text.contains("is starting") && !text.contains("Play now") && !text.contains('%'), "{text}");
-        assert!(page(&Now::default(), Spot::None).text().contains(&"0 %"));
-        // Whose window it is, and of which version, at any time.
-        for now in [Now::default(), Now { begins: true, ..is }] {
-            assert!(page(&now, Spot::None).text().contains(&VERSION));
-        }
+        let text = words(&Now { begins: true, ..is });
+        assert!(text.contains("Launching game") && !text.contains("Play now") && !text.contains('%'), "{text}");
+        assert!(words(&Now::default()).contains("0 %"));
+        // The bar is as far as the work is, and full once the game starts.
+        let bar = |now: &Now| page(now, Spot::None).marks.iter().find_map(|m| if let super::super::page::Mark::Shape { shape: Shape::Progress(part), .. } = m { Some(*part) } else { None });
+        assert_eq!((bar(&is), bar(&Now { begins: true, ..is })), (Some(0.439), Some(1.0)));
     }
 
     #[test]
     fn one_can_press_the_button_and_the_cross() {
         let at = |x: f32, y: f32| spot([x * 20.0, y * 20.0], 20.0, false);
-        assert_eq!((at(5.0, 13.0), at(5.0, 11.0), at(34.0, 1.5), at(20.0, 3.0)), (Spot::Button, Spot::None, Spot::Close, Spot::None));
-        assert_eq!(spot([100.0, 260.0], 20.0, true), Spot::None);
+        assert_eq!((at(28.0, 15.0), at(28.0, 13.0), at(5.0, 15.0), at(33.4, 1.9), at(20.0, 3.0)), (Spot::Button, Spot::None, Spot::None, Spot::Close, Spot::None));
+        assert_eq!(spot([560.0, 300.0], 20.0, true), Spot::None);
     }
 
-    /// The window itself, as Windows has it: what is pressed on it is heard, and it goes when it is told to. (With `HUSTLER_TEST_PICTURE` it is
-    /// written into that file, to be looked at.)
+    /// (With `DARNER_TEST_PICTURES` the window's picture is written there, to be looked at: half done and once the game starts, with the
+    /// pointer over nothing and over the button, as on a screen that shows everything as large as it is and on one that shows it twice as
+    /// large.)
+    #[test]
+    fn it_is_painted_in_the_look() {
+        let half = Now { part: 0.439, left: Some(Duration::from_secs(341)), begins: false };
+        let ([w, h], texels) = paint(&page(&half, Spot::None), EM).unwrap();
+        let at = |x: f32, y: f32| texels[((y * EM) as u32 * w + (x * EM) as u32) as usize];
+        assert_eq!([w, h], SIZE_OF.map(|n| (n * EM).ceil() as u32));
+        assert!(texels[0] == 0 && at(18.0, 9.0) >> 24 == 255, "it covers what is under it, but for its round corners");
+        // The first button is silver with dark words; under the pointer nothing of it moves.
+        let [[x, y], [bw, bh]] = BUTTON;
+        assert!([0, 8, 16].iter().all(|shift| at(x + 0.6, y + bh / 2.0) >> shift & 255 > 190), "{:08x}", at(x + 0.6, y + bh / 2.0));
+        let over = paint(&page(&half, Spot::Button), EM).unwrap().1;
+        assert_eq!(over[((y + bh / 2.0) * EM) as usize * w as usize + ((x + bw / 2.0) * EM) as usize], at(x + bw / 2.0, y + bh / 2.0));
+        assert_ne!(over, texels);
+        // It is painted before anything is known too (how long it takes is not said then), and lower once the game starts.
+        let first = paint(&page(&Now::default(), Spot::None), EM).unwrap().0;
+        let last = paint(&page(&Now { begins: true, ..half }, Spot::None), EM).unwrap().0;
+        assert!(first == [w, h] && last[0] == w && last[1] < h);
+        super::super::paint::tests::pictured(|language, lines, em| {
+            let em = em * EM / 16.875;
+            let starts = Now { begins: true, ..half };
+            for (name, now, over) in [("mitad", half, Spot::None), ("mitad-sobre", half, Spot::Button), ("empieza", starts, Spot::None), ("empieza-cerrar", starts, Spot::Close)] {
+                let (size, texels) = paint(&page(&now, over), em).unwrap();
+                super::super::paint::tests::picture(&format!("waiting-{name}-{language}-{lines}"), size, &texels, 24);
+            }
+        });
+    }
+
+    /// The window itself, as Windows has it: what is pressed on it is heard, and it goes when it is told to. (It keeps out of the way:
+    /// see [`make`].)
     #[test]
     fn the_window_hears_what_is_pressed_and_goes_when_it_is_told_to() {
         assert!(open());
@@ -397,11 +428,6 @@ mod tests {
         let middle = |[[x, y], [w, h]]: [[f32; 2]; 2]| (((y + h / 2.0) * em) as isize) << 16 | ((x + w / 2.0) * em) as isize;
         // SAFETY: messages for a window of this process; they are answered before this goes on.
         let send = |message, wparam, lparam| unsafe { SendMessageW(window, message, wparam, lparam) };
-        if let Ok(path) = std::env::var("HUSTLER_TEST_PICTURE") {
-            let ([w, h], texels) = paint(&page(&now().0, Spot::Button), em).unwrap();
-            let rgb: Vec<u8> = texels.iter().flat_map(|t| [(t >> 16) as u8, (t >> 8) as u8, *t as u8]).collect();
-            std::fs::write(path, [format!("P6 {w} {h} 255\n").as_bytes(), &rgb].concat()).unwrap();
-        }
         // Pressed beside the button and let go on it: that is nothing.
         send(WM_LBUTTONDOWN, 0, 0);
         send(WM_LBUTTONUP, 0, middle(BUTTON));

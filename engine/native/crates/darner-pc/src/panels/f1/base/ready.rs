@@ -9,7 +9,7 @@ use super::super::look::Item;
 use super::super::{State, extra, lighting};
 
 /// What the rows of Darner's own controls say while TrueKeys has the keyboard and the mouse.
-const TRUEKEYS: &str = "This is for Darner's own controls. TrueKeys has the keyboard and mouse now: its keys and options are in truekeys.ini.";
+const TRUEKEYS: &str = "This is for DARNER's own controls. TrueKeys has the keyboard and mouse now: its keys and options are in truekeys.ini.";
 
 /// Such a row. (Not the buttons' pictures: TrueKeys draws a controller's as that row says.)
 fn of_darners_controls(item: Item) -> bool {
@@ -31,7 +31,7 @@ pub(in crate::panels::f1) fn left_out(item: Item) -> bool {
 
 /// Rows of the menu's own file that do what they say here: the menu's own, the figures of F9, and the mouse's.
 const WORKS: &[&str] =
-    &["perf_overlay", "panel_shown", "menu_layout", "menu_graphs", "picture_preset", "sensitivity", "invert_y", "vehicle_auto_center", "gas_rise", "cutscene_gate", "cutscene_bars", "view_notice", "view_key", "mod_keys", "f10_key", "quiet_behind", "building_notice", "lt_strength", "rt_strength",
+    &["perf_overlay", "panel_shown", "show_launcher", "menu_layout", "menu_graphs", "picture_preset", "sensitivity", "invert_y", "vehicle_auto_center", "gas_rise", "cutscene_gate", "cutscene_bars", "view_notice", "view_key", "mod_keys", "f10_key", "quiet_behind", "building_notice", "lt_strength", "rt_strength",
       "strength_step", "trigger_vibration_strength", "preload_workers", "ultrawide", "ultrawide_scale"];
 
 /// Rows whose question this program does not have: what it always does.

@@ -37,6 +37,250 @@ fn png(path: &Path, output: [u32; 2], pane: &crate::panels::Pane) {
     std::fs::write(path, file).unwrap();
 }
 
+/// The menu as it stands, painted for `output`, as `name`.png in `to`: the part of the output it is on and a little around it, over
+/// squares of two greys that stand for the game (what lets it through is seen). `through`: all that lets it through in one loud colour.
+fn shot(to: &Path, name: &str, output: [u32; 2], through: bool) {
+    look::show(state().as_ref().unwrap());
+    let pane = overlay::painted((output[0], output[1])).expect("the menu can be painted");
+    let (x0, y0) = (pane.at[0].saturating_sub(24), pane.at[1].saturating_sub(24));
+    let (x1, y1) = ((pane.at[0] + pane.size[0] + 24).min(output[0]), (pane.at[1] + pane.size[1] + 24).min(output[1]));
+    let mut rgb = Vec::with_capacity(((x1 - x0) * (y1 - y0) * 3) as usize);
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let (px, py) = (x.wrapping_sub(pane.at[0]), y.wrapping_sub(pane.at[1]));
+            let texel = if px < pane.size[0] && py < pane.size[1] { pane.texels[(py * pane.size[0] + px) as usize] } else { 0 };
+            let texel = if through && px < pane.size[0] && py < pane.size[1] && texel >> 24 != 255 { 0xffff_00ff } else { texel };
+            let game: [u32; 3] = if (x / 48 + y / 48) % 2 == 0 { [104, 124, 140] } else { [176, 156, 124] };
+            let seen = 255 - (texel >> 24);
+            rgb.extend([16, 8, 0].iter().zip(game).map(|(at, under)| ((texel >> at & 255) + under * seen / 255).min(255) as u8));
+        }
+    }
+    std::fs::write(to.join(format!("{name}.png")), crate::render::pictures::png([x1 - x0, y1 - y0], &rgb)).unwrap();
+}
+
+/// Pictures of the menu in all it can look like, into `to` (`DARNER_TEST_MENU_SHOTS`; part of the test below, where the menu is open).
+/// `DARNER_TEST_MENU_ONLY` names the parts wanted, with commas between them (none: all).
+fn shots(to: &Path, panels: &mut crate::panels::Panels) {
+    use crate::panels::Event;
+    const HD: [u32; 2] = [1920, 1080];
+    const UHD: [u32; 2] = [3840, 2160];
+    std::fs::create_dir_all(to).unwrap();
+    let press = |what| {
+        input_with_state(what, 0, &[]);
+        input_with_state(0, 0, &[]);
+    };
+    let key = |vk: u8| {
+        input_with_state(0, 0, &[vk]);
+        input_with_state(0, 0, &[]);
+    };
+    let kept = |key: &str, value: Option<&str>| {
+        menu::set_value(state().as_mut().unwrap(), key, value);
+    };
+    let page = || look::page_now(state().as_ref().unwrap());
+    let speak = |tag: &str| {
+        let language = state().as_ref().unwrap().opts.iter().position(|o| o.def.key == "language").unwrap();
+        let choice = SETTINGS[language].choices.iter().position(|c| c.text == tag);
+        assert!(choice.is_some(), "{tag}");
+        menu::change(state().as_mut().unwrap(), language, choice);
+    };
+    // Every tab of a view, from the first and back at it: `name`-tabNN at each of `outputs`.
+    let tabs = |name: &str, outputs: &[[u32; 2]]| {
+        let first = page();
+        for n in 0..24 {
+            for output in outputs {
+                shot(to, &format!("{name}-tab{n:02}-{}", output[1]), *output, false);
+            }
+            press(NEXT_PAGE);
+            if page() == first {
+                break;
+            }
+        }
+    };
+    // (A part begins with the menu open, whatever the one before it left.)
+    let only = |what: &str| {
+        if !menu_open() {
+            press(TOGGLE);
+        }
+        std::env::var("DARNER_TEST_MENU_ONLY").map_or(true, |said| said.split(',').any(|part| part == what))
+    };
+
+    if only("tabs") {
+        for tag in ["en", "es"] {
+            speak(tag);
+            tabs(tag, &[HD, UHD]);
+        }
+        speak("en");
+    }
+    if only("expert") {
+        look::toggle_expert(state().as_mut().unwrap());
+        for tag in ["es", "de", "ru"] {
+            speak(tag);
+            tabs(&format!("{tag}-expert"), &[HD]);
+        }
+        speak("en");
+        tabs("expert", &[HD]);
+        // A long list, scrolled, and a row whose value is being chosen.
+        press(NEXT_PAGE);
+        for _ in 0..14 {
+            press(DOWN);
+        }
+        shot(to, "expert-scrolled-1080", HD, false);
+        shot(to, "expert-scrolled-2160", UHD, false);
+        press(CONFIRM);
+        shot(to, "expert-choosing-1080", HD, false);
+        press(BACK);
+        // The bar under the list: the keys on it, and a menu of it open.
+        for _ in 0..40 {
+            press(UP);
+            if state().as_ref().unwrap().menu.look.bar.is_some() {
+                break;
+            }
+        }
+        shot(to, "expert-bar-1080", HD, false);
+        press(LEFT);
+        press(LEFT);
+        press(LEFT);
+        press(CONFIRM);
+        shot(to, "expert-bar-menu-1080", HD, false);
+        press(BACK);
+        press(UP);
+        // (The keys are on the list again before the view changes under them.)
+        state().as_mut().unwrap().menu.look.bar = None;
+        look::toggle_expert(state().as_mut().unwrap());
+    }
+    if only("simple") {
+        // The simple view: a row whose value is being chosen, the footer with the keys on it and its menu, and the question.
+        press(NEXT_PAGE);
+        for _ in 0..4 {
+            press(DOWN);
+        }
+        shot(to, "en-row-1080", HD, false);
+        press(CONFIRM);
+        shot(to, "en-choosing-1080", HD, false);
+        shot(to, "en-choosing-2160", UHD, false);
+        if state().as_ref().unwrap().menu.look.choosing.is_some() {
+            press(BACK);
+        }
+        // (Up from the list's head is the switch, and up from that the footer.)
+        for _ in 0..40 {
+            press(UP);
+            if matches!(state().as_ref().unwrap().menu.look.shortcut, Some(overlay::dmenu::Hit::Bar(_))) {
+                break;
+            }
+        }
+        shot(to, "en-footer-save-1080", HD, false);
+        press(LEFT);
+        shot(to, "en-footer-1080", HD, false);
+        press(RIGHT);
+        press(RIGHT);
+        press(CONFIRM);
+        shot(to, "en-footer-menu-1080", HD, false);
+        press(BACK);
+        press(DOWN);
+        press(RESET_ALL);
+        shot(to, "en-question-1080", HD, false);
+        press(BACK);
+        press(PREV_PAGE);
+        // The search, with words in it.
+        let mut hears = |event| panels.turn(Some(event), std::time::Instant::now());
+        hears(Event::Key { vk: 0xBF, down: true });
+        hears(Event::Key { vk: 0xBF, down: false });
+        hears(Event::Text("shadow".into()));
+        shot(to, "en-search-1080", HD, false);
+        hears(Event::Key { vk: 0x1B, down: true });
+        hears(Event::Key { vk: 0x1B, down: false });
+    }
+    if only("tools") {
+        // The tools, which are a page of their own: each of their tabs (the last is About, with the credits).
+        for tag in ["en", "es"] {
+            speak(tag);
+            key(0x54);
+            for n in 0..5 {
+                shot(to, &format!("{tag}-tools-tab{n:02}-1080"), HD, false);
+                if n == 4 {
+                    shot(to, &format!("{tag}-about-2160"), UHD, false);
+                }
+                press(NEXT_PAGE);
+            }
+            key(0x54);
+        }
+        speak("en");
+    }
+    if only("layout") {
+        press(NEXT_PAGE);
+        // The column at either edge, and the box in the middle; on every output.
+        for (layout, name) in [(Some("left"), "left"), (Some("right"), "right")] {
+            kept("menu_layout", layout);
+            for output in [HD, UHD, [2560, 1440]] {
+                shot(to, &format!("dock-{name}-{}", output[1]), output, false);
+            }
+        }
+        kept("menu_layout", Some("left"));
+        speak("es");
+        shot(to, "dock-left-es-1080", HD, false);
+        press(NEXT_PAGE);
+        shot(to, "dock-left-es-tab02-1080", HD, false);
+        press(PREV_PAGE);
+        speak("en");
+        kept("menu_layout", None);
+        for output in [[1280, 720], [2560, 1440], [3440, 1440]] {
+            shot(to, &format!("size-{}x{}", output[0], output[1]), output, false);
+        }
+        // Moved from the middle: into the lower left corner of the picture.
+        let (x, y) = overlay::menu_position();
+        overlay::set_menu_position(0, 100);
+        shot(to, "moved-1080", HD, false);
+        let pane = overlay::painted((HD[0], HD[1])).unwrap();
+        assert_eq!((pane.at[0], pane.at[1] + pane.size[1]), (0, HD[1]));
+        overlay::set_menu_position(x, y);
+        // The five sizes of the text.
+        for size in ["xsmall", "small", "medium", "large", "xlarge"] {
+            kept("text", Some(size));
+            shot(to, &format!("text-{size}-1080"), HD, false);
+        }
+        kept("text", Some("xlarge"));
+        shot(to, "text-xlarge-2160", UHD, false);
+        kept("menu_layout", Some("left"));
+        shot(to, "text-xlarge-dock-1080", HD, false);
+        kept("menu_layout", None);
+        kept("text", None);
+        // How much of the game its ground lets through: nothing, the default, nearly all; and what lets it through, in one colour.
+        let before = menu::see(state().as_ref().unwrap());
+        for see in [0, 20, 80] {
+            menu::set_see(state().as_mut().unwrap(), see);
+            shot(to, &format!("see-{see:02}-1080"), HD, false);
+            shot(to, &format!("see-{see:02}-1080-through"), HD, true);
+        }
+        menu::set_see(state().as_mut().unwrap(), 80);
+        press(PREV_PAGE);
+        shot(to, "see-80-quick-1080-through", HD, true);
+        press(NEXT_PAGE);
+        menu::set_see(state().as_mut().unwrap(), before);
+        press(PREV_PAGE);
+    }
+    if only("languages") {
+        for tag in ["de", "ru", "zh-CN", "pl", "pt-BR"] {
+            speak(tag);
+            shot(to, &format!("{tag}-tab00-1080"), HD, false);
+            press(NEXT_PAGE);
+            shot(to, &format!("{tag}-tab01-1080"), HD, false);
+            press(NEXT_PAGE);
+            shot(to, &format!("{tag}-tab02-1080"), HD, false);
+            press(PREV_PAGE);
+            press(PREV_PAGE);
+        }
+        speak("de");
+        kept("menu_layout", Some("left"));
+        shot(to, "de-dock-1080", HD, false);
+        kept("menu_layout", None);
+        key(0x54);
+        shot(to, "de-tools-1080", HD, false);
+        key(0x54);
+        speak("en");
+    }
+    look::show(state().as_ref().unwrap());
+}
+
 #[test]
 fn fast_simulation_respects_the_exact_startup_override() {
     let i = extra::start("fast_sim").expect("Fast Simulation in F1");
@@ -323,6 +567,11 @@ fn the_menu_opens_changes_what_it_shows_and_closes() {
         assert!(pane.texels.iter().any(|t| t >> 24 == 255) && pane.at[0] + pane.size[0] <= output[0] && pane.at[1] + pane.size[1] <= output[1]);
         if let Some(to) = &pictures {
             png(&to.join(format!("menu-{page:02}.png")), output, &pane);
+            // (Where it is asked for, also with all that lets the game through in one loud colour: what is and what is not is seen at once.)
+            if std::env::var_os("DARNER_TEST_SEEN_THROUGH").is_some() {
+                let texels = pane.texels.iter().map(|&t| if t >> 24 == 255 { t } else { 0xffff_00ff }).collect();
+                png(&to.join(format!("menu-{page:02}-through.png")), output, &crate::panels::Pane { at: pane.at, size: pane.size, texels });
+            }
         }
         press(NEXT_PAGE);
     }
@@ -520,6 +769,19 @@ fn the_menu_opens_changes_what_it_shows_and_closes() {
     // (That the menu is closed is known to the window too.)
     key(0x21, false);
     assert!(!crate::panels::open());
+    // (Where they are asked for, pictures of all it can look like: opened once more for them.)
+    if let Some(to) = std::env::var_os("DARNER_TEST_MENU_SHOTS") {
+        press(TOGGLE);
+        shots(Path::new(&to), &mut panels);
+        for _ in 0..4 {
+            if menu_open() {
+                press(TOGGLE);
+            }
+        }
+        // (The window's mark of an open menu goes at the next step, as above: left on, it would fail the tests after this one.)
+        panels.turn(Some(crate::panels::Event::Key { vk: 0x21, down: false }), std::time::Instant::now());
+        assert!(!menu_open() && !crate::panels::open());
+    }
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

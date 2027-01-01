@@ -1,7 +1,8 @@
-//! The folders F1 picks (Tools: DARNER FOLDER, SHADER CACHE FOLDER), from Darner's
+//! The folders F1 picks (Tools: SUSPECT FOLDER, SHADER CACHE FOLDER), from Darner's
 //! `crate::panels::f1::base::core::folders`.
 //!
-//! The menu writes them to `%LOCALAPPDATA%\darner\folders.txt`, always there: the settings
+//! The menu writes them to `%LOCALAPPDATA%\darner\folders.txt` (in the Darner folder itself where
+//! that is named from outside, [`file`]): the settings
 //! live in the Darner folder, so they cannot say where that folder is. At a start, [`apply`]
 //! puts them into the environment and, the first start after a pick, moves what was in the old
 //! folders. The Darner folder (`DARNER_HOME`, default `%LOCALAPPDATA%\darner`) holds the data
@@ -39,9 +40,15 @@ pub fn default_home() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()).map(|base| PathBuf::from(base).join("darner"))
 }
 
-/// `%LOCALAPPDATA%\darner\folders.txt`.
+/// `%LOCALAPPDATA%\darner\folders.txt`; in the Darner folder itself where that is named from outside (`DARNER_HOME` set in Windows or by a
+/// launcher: an installation of its own, whose picks are not another's). The same place `darner_core::folders::file` reads at a start.
 pub fn file() -> Option<PathBuf> {
-    default_home().map(|home| home.join(FILE))
+    file_for(outside(HOME).then(|| std::env::var_os(HOME)).flatten().map(PathBuf::from))
+}
+
+/// [`file`] for a Darner folder named from outside as `named` (none: it is not).
+fn file_for(named: Option<PathBuf>) -> Option<PathBuf> {
+    named.or_else(default_home).map(|home| home.join(FILE))
 }
 
 /// The Darner folder in use: `DARNER_HOME`, else [`default_home`].
@@ -137,4 +144,17 @@ pub fn save_picks(picked: &[(&str, String)], home: &Path, cache: Option<&Path>) 
         lines.push((MOVE_CACHE_FROM.to_owned(), cache.display().to_string()));
     }
     write_whole(&file, &text(&lines))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_darner_folder_named_from_outside_keeps_its_own_picks() {
+        let named = PathBuf::from(r"D:\Darner\data\native");
+        assert_eq!(file_for(Some(named.clone())), Some(named.join(FILE)));
+        // Not named: Darner's own place, as ever.
+        assert_eq!(file_for(None), default_home().map(|home| home.join(FILE)));
+    }
 }

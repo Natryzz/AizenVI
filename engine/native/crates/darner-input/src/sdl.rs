@@ -77,6 +77,26 @@ fn lock<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// The thread's period: a snapshot is at most this much older than SDL's state.
 const TICK: Duration = Duration::from_millis(1);
+
+/// How often the list of devices is asked for: seldom while a pad is there, for some drivers take milliseconds to answer and a press waits that
+/// long. (AizenVI's.)
+fn scan_interval(connected: bool) -> Duration {
+    Duration::from_millis(if connected { 144 } else { 48 })
+}
+
+/// The sleep after a tick that took so long: the next begins a [`TICK`] after this one. One that took longer is followed at once by another, but
+/// never by two, so that a slow driver does not keep a processor busy.
+fn poll_pause(work: Duration, caught_up: bool) -> Duration {
+    if caught_up { TICK } else { TICK.saturating_sub(work) }
+}
+
+#[test]
+fn a_tick_follows_in_time_and_rests_at_times() {
+    assert!(scan_interval(true) > scan_interval(false));
+    assert_eq!(poll_pause(Duration::from_micros(300), false), Duration::from_micros(700));
+    let slow = Duration::from_millis(4);
+    assert_eq!([poll_pause(slow, false), poll_pause(slow, true), poll_pause(Duration::ZERO, false)], [Duration::ZERO, TICK, TICK]);
+}
 /// SDL runs a rumble for a duration; the title, as XInput, sets a speed
 /// that holds until the next. A speed is sent for this long and sent again
 /// after [`RUMBLE_RESEND`] (SDL then only moves its end), so it holds until
@@ -466,6 +486,8 @@ struct Thread {
     /// The [`pads::generation`] `refused` was decided at: F1's
     /// OTHER CONTROLLERS and STADIA CONTROLLER decide again when it moves.
     decided_at: u64,
+    /// When the list of devices is asked for again.
+    next_scan: Instant,
     /// SDL refused a rumble (said once).
     rumble_refused: bool,
 }
@@ -484,15 +506,21 @@ pub(crate) fn run() -> String {
         refused: Vec::new(),
         unknown: Vec::new(),
         decided_at: pads::generation(),
+        next_scan: Instant::now(),
         rumble_refused: false,
     };
     // The first frame that asks sees the pads there are.
     thread.tick();
     SHARED.active.store(true, Release);
     tracing::info!("pads: read by {what}");
+    let mut pause = TICK;
     loop {
-        std::thread::sleep(TICK);
+        if !pause.is_zero() {
+            std::thread::sleep(pause);
+        }
+        let began = Instant::now();
         thread.tick();
+        pause = poll_pause(began.elapsed(), pause.is_zero());
     }
 }
 
@@ -501,8 +529,19 @@ impl Thread {
         pump();
         // SAFETY: SDL's call, on its thread.
         unsafe { (self.api.update_gamepads)() };
-        self.plug();
-        self.read();
+        // What the pads say goes out before the list of devices, which may be slow. (Once it was decided anew whose a pad is, after it.)
+        let anew = self.decided_at != pads::generation();
+        if !anew {
+            self.read();
+        }
+        let now = Instant::now();
+        if anew || now >= self.next_scan {
+            self.plug();
+            self.next_scan = now + scan_interval(self.pads.iter().any(Option::is_some));
+            if anew {
+                self.read();
+            }
+        }
         self.rumble();
     }
 
