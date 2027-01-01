@@ -1,8 +1,8 @@
 # Build AizenVI 1.0.5
 
-The launcher is in **launcher**. The engine in **engine** is a fork of [Darner](https://git.gtahub.st/TrustNo1/Darner) v2026.12.28.01 (commit 738fa445bb6b646a024bc0aa9401339d7f14f081).
+The launcher is in **launcher**. The engine in **engine** is a fork of [Darner](https://git.gtahub.st/TrustNo1/Darner) v2026.12.30.01 (commit ff37fe3ab4c2653c641c1792d7e5d363b0c464c4).
 
-Changed for AizenVI on 1 January 2027: the in-game menu, panels and notices (`native/crates/darner-pc/src/panels`), their texts (`locales`) and letters (`assets/fonts`), and how often controllers are read (`native/crates/darner-input/src/sdl.rs`). Darner's README.md was left out. The renderer is Darner's.
+Changed for AizenVI on 1 January 2027: the in-game menu, panels and notices (`native/crates/darner-pc/src/panels`), their texts (`locales`) and letters (`assets/fonts`), the names in the preparation window, dialogs and icon, and how often controllers are read (`native/crates/darner-input/src/sdl.rs`). The launcher shows the engine's preparation in its own screen. Darner's README.md was left out. The renderer is Darner's.
 
 Use Windows x64 with the .NET Framework 4.8 C# compiler.
 

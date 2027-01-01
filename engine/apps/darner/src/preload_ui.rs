@@ -174,10 +174,6 @@ fn wait_for(signs: &[PathBuf; 2], has_play: bool) {
     }
 }
 
-fn progress() -> Progress {
-    lock(&PROGRESS).clone()
-}
-
 /// What the start does with a `choice` (0 none, 1 play now, 2 quit) made when the preload
 /// process had `ended` or not. "Play now" after the end is not a stop: everything was made,
 /// so it is the finished preload's outcome, not a kept partial one.

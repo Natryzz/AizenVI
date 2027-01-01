@@ -4,13 +4,13 @@ use std::sync::Arc;
 use super::super::Pane;
 use super::super::f1::overlay::dfont::signature_width;
 use super::draw::{COVERS, Face, Sheet, layout_scale, s, scale_for, text_px, theme};
-use super::look;
+use super::look::{self, End};
 use crate::settings;
 
 /// As it was painted last: from which text, for which picture, in which corner.
 #[derive(Default)]
 pub(in super::super) struct Line {
-    before: Option<(String, [u32; 2], [bool; 2], Option<u32>, Arc<Pane>)>,
+    before: Option<(String, [u32; 2], [End; 2], Option<u32>, Arc<Pane>)>,
 }
 
 /// What it says, each number with its name before it. `frame`: milliseconds; `shown`: pictures a second, if some are generated.
@@ -69,7 +69,7 @@ impl Line {
     pub(in super::super) fn pane(&mut self, frame: Option<f32>, shown: Option<u32>, picture: [u32; 2]) -> Option<Arc<Pane>> {
         let (frame, look) = (frame?, look::now());
         let text = said(frame, shown);
-        let corner = look.corner.unwrap_or([!settings::panel_left(), false]);
+        let corner = look.corner.unwrap_or([if settings::panel_left() { End::Near } else { End::Far }, End::Near]);
         if let Some((said, over, at, large, pane)) = &self.before
             && (said, over, at, large) == (&text, &picture, &corner, &look.percent)
         {
@@ -86,7 +86,7 @@ impl Line {
         let margin = s(10, layout_scale(pct));
         let at = std::array::from_fn(|i| {
             let free = picture[i].saturating_sub(size[i]);
-            if corner[i] { free.saturating_sub(margin) } else { margin.min(free) }
+            corner[i].begins(free, margin)
         });
         let pane = Arc::new(Pane { at, size, texels });
         self.before = Some((text, picture, corner, look.percent, pane.clone()));
