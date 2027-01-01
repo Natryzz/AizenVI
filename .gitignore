@@ -1,9 +1,13 @@
-runtime/
+/launcher/runtime/
 *.exe
 *.log
 *.local
 *.controller
 AizenVI-test/
-lib/
-runtimes/
-/index.html
+/launcher/lib/
+/launcher/runtimes/
+/launcher/index.html
+/build/
+/D3D12/
+/profile/
+/aizen-pipelines.bin

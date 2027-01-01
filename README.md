@@ -78,4 +78,4 @@ Settings and saves live under `%APPDATA%\app.aizeniv.build\data\7952987A`. Back 
 
 See [BUILD.md](BUILD.md) for the launcher and corresponding engine source. AizenVI is an independent community project built on Suspect Native and Darner. The engine's GPL license, credits and third-party notices are included in the matching source archive and installed runtime. Microsoft Direct3D and SDL are provided under their own terms. No affiliation with the game developer, publisher or console manufacturers is implied.
 
-Dashboard styles and section definitions adapted from VODKA 0.9.2 under GPLv3. See [dashboard license](src/dashboard/LICENSE) and [Archivo font license](src/dashboard/fonts/OFL.txt).
+Dashboard styles and section definitions adapted from VODKA 0.9.2 under GPLv3. See [dashboard license](launcher/dashboard/LICENSE) and [Archivo font license](launcher/dashboard/fonts/OFL.txt).
