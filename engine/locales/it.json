@@ -2667,6 +2667,8 @@
         "menu.choice.rain": "rain",
         "menu.choice.varied": "varied",
         "trainer.fold.value_one": "{0} option · {1} on",
+        "look.start.show_launcher.about": "Al prossimo avvio apre il launcher di AizenVI prima del gioco.",
+        "look.start.show_launcher.label": "Mostra il launcher all'avvio",
         "look.advanced.threads_most": "Il massimo che la build consente",
         "zip_logs.entry": "nello ZIP: {0}",
         "zip_logs.none": "Nessun file di log trovato finora.",

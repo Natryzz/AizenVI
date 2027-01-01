@@ -2670,6 +2670,8 @@
         "menu.choice.rain": "下雨",
         "menu.choice.varied": "多变",
         "trainer.fold.value_one": "{0} 个选项 · {1} 项开启",
+        "look.start.show_launcher.about": "下次启动时，在游戏之前打开 AizenVI 启动器。",
+        "look.start.show_launcher.label": "启动时显示启动器",
         "look.advanced.threads_most": "此版本允许的最多数量",
         "zip_logs.entry": "压缩包内:{0}",
         "zip_logs.none": "尚未找到日志文件。",

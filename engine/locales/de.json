@@ -2670,6 +2670,8 @@
         "menu.choice.rain": "rain",
         "menu.choice.varied": "varied",
         "trainer.fold.value_one": "{0} option · {1} on",
+        "look.start.show_launcher.about": "Öffnet beim nächsten Start den AizenVI-Launcher vor dem Spiel.",
+        "look.start.show_launcher.label": "Launcher beim Start anzeigen",
         "look.advanced.threads_most": "So viele, wie der Build erlaubt",
         "zip_logs.entry": "in der ZIP: {0}",
         "zip_logs.none": "Noch keine Protokolldateien gefunden.",

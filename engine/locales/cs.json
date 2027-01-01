@@ -2666,6 +2666,8 @@
         "menu.choice.rain": "rain",
         "menu.choice.varied": "varied",
         "trainer.fold.value_one": "{0} option · {1} on",
+        "look.start.show_launcher.about": "Při příštím spuštění otevře před hrou launcher AizenVI.",
+        "look.start.show_launcher.label": "Zobrazit launcher při spuštění",
         "look.advanced.threads_most": "Maximum podle sestavení",
         "zip_logs.entry": "v ZIPu: {0}",
         "zip_logs.none": "Zatím nebyly nalezeny žádné soubory protokolu.",

@@ -2667,6 +2667,8 @@
         "menu.choice.rain": "yağmur",
         "menu.choice.varied": "çeşitli",
         "trainer.fold.value_one": "{0} option · {1} on",
+        "look.start.show_launcher.about": "Bir sonraki açılışta oyundan önce AizenVI başlatıcısını açar.",
+        "look.start.show_launcher.label": "Başlangıçta başlatıcıyı göster",
         "look.advanced.threads_most": "Sürümün izin verdiği en fazla",
         "zip_logs.entry": "zip içinde: {0}",
         "zip_logs.none": "Henüz günlük dosyası bulunamadı.",

@@ -2669,6 +2669,8 @@
         "menu.choice.rain": "rain",
         "menu.choice.varied": "varied",
         "trainer.fold.value_one": "{0} option · {1} on",
+        "look.start.show_launcher.about": "下次啟動時，在遊戲之前開啟 AizenVI 啟動器。",
+        "look.start.show_launcher.label": "啟動時顯示啟動器",
         "look.advanced.threads_most": "此版本允許的最多數量",
         "zip_logs.entry": "壓縮檔內:{0}",
         "zip_logs.none": "尚未找到記錄檔。",

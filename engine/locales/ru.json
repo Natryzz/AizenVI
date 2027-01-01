@@ -2664,6 +2664,8 @@
     "menu.choice.rain": "rain",
     "menu.choice.varied": "varied",
     "trainer.fold.value_one": "{0} option · {1} on",
+    "look.start.show_launcher.about": "При следующем запуске открывает лаунчер AizenVI перед игрой.",
+    "look.start.show_launcher.label": "Показывать лаунчер при запуске",
     "look.advanced.threads_most": "Сколько позволяет сборка",
     "zip_logs.entry": "в архиве: {0}",
     "zip_logs.none": "Файлов журнала пока нет.",
