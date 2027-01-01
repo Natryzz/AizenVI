@@ -11,6 +11,10 @@ static class RuntimeHome {
     internal static readonly string Local=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"AizenVI","engine");
     internal static string Shared {get{return Desktop?Local:Path.Combine(Root,"shared");}}
     internal static string Cache(string runtime){return Path.Combine(runtime,@"home\cache-next");}
+    internal static void RequireClosed(){
+        foreach(var running in Process.GetProcessesByName("suspect-native"))using(running)
+            if(!running.HasExited)throw new IOException("Close the game before replacing saves.");
+    }
     internal static void RequireIdle(){
         foreach(var name in new[]{"suspect-native","suspect-native-maker"})
             foreach(var running in Process.GetProcessesByName(name))using(running)

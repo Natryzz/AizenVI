@@ -4,3 +4,6 @@ runtime/
 *.local
 *.controller
 AizenVI-test/
+lib/
+runtimes/
+/index.html

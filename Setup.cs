@@ -26,9 +26,23 @@ sealed class Profile {
     public string Model {get{return ConsoleModel=="series-s"?"Series S":"Series X";}}
     public string Label {get{return Model+"  /  "+Names[Tier];}}
     public static readonly string[] Names={"Performance","Balanced","Quality"};
-    public int Distance(int i){return (ConsoleModel=="series-s"?new[]{40,50,60}:new[]{50,70,90})[i];}
-    public int Density {get{return (ConsoleModel=="series-s"?new[]{25,40,50}:new[]{40,50,65})[Tier];}}
-    public string Texture {get{return (ConsoleModel=="series-s"?new[]{2,2,1}:new[]{2,1,0})[Tier]==2?"2 levels down":ConsoleModel=="series-x"&&Tier==2?"full":"1 level down";}}
+    // What a preset sets, and nothing else. Not the upscaler's maker, frame generation, the resolution or the language: those go by the PC and the player.
+    // The first five belong to [picture], the others to [untested]. A Series S by itself has medium sun shadows, low lamp shadows, low reflections and all of its world.
+    public static readonly string[] Keys={"upscaler_mode","texture_detail","draw_distance","crowd_density","traffic_density","directional_shadow_quality","local_shadow_quality","reflection_quality","volumetrics_quality"};
+    const int PictureKeys=5;
+    static readonly string[][] SeriesS={
+        new[]{"performance","1 level down","40%","40%","40%","medium","low","low","low"},
+        new[]{"balanced","1 level down","50%","40%","40%","high","high","medium","low"},
+        new[]{"quality","full","100%","100%","100%","high","high","high","medium"}};
+    static readonly string[][] SeriesX={
+        new[]{"performance","1 level down","60%","50%","50%","medium","medium","medium","low"},
+        new[]{"balanced","full","80%","75%","75%","high","high","high","medium"},
+        new[]{"quality","full","100%","100%","100%","high","high","ultra","medium"}};
+    public string[] Values(int i){return (ConsoleModel=="series-s"?SeriesS:SeriesX)[i];}
+    public string About(int i){
+        var v=Values(i);
+        return new[]{"Most FPS. ","Good picture and good FPS. ","Best picture, for strong graphics cards. "}[i]+(v[1]=="full"?"Full textures":"Textures "+v[1])+", "+v[2]+" draw distance, "+v[3]+" crowd and traffic, "+v[5]+" sun shadows, "+v[7]+" reflections.";
+    }
     public static Profile Load(string file){
         var p=new Profile();
         if(!File.Exists(file))return p;
@@ -42,29 +56,35 @@ sealed class Profile {
         }
         return p;
     }
-    public void ApplyMode(string dir){
-        string file=Path.Combine(Extras.Home,@"data\7952987A\settings.ini");
+    public void ApplyMode(string dir){ApplyTo(Path.Combine(Extras.Home,@"data\7952987A\settings.ini"));}
+    public void ApplyTo(string file){
         bool exists=File.Exists(file);
-        string ini=exists?File.ReadAllText(file,new UTF8Encoding(false,true)):"";
-        string nl=ini.Contains("\r\n")||ini.Length==0?"\r\n":"\n";
-        var picture=Regex.Match(ini,@"(?im)^[ \t]*\[picture\][^\n]*(?:\n|$)");
-        if(!picture.Success)ini+=(ini.Length==0?"":nl)+"[picture]"+nl;
-        else if(!picture.Value.EndsWith("\n"))ini+=nl;
-        int start=picture.Success&&picture.Value.EndsWith("\n")?picture.Index+picture.Length:ini.Length;
-        var next=new Regex(@"(?m)^[ \t]*\[").Match(ini,start);
-        string body=ini.Substring(start,(next.Success?next.Index:ini.Length)-start),updated=body;
-        string[] keys={"upscaler_mode","texture_detail","draw_distance","crowd_density","traffic_density"};
-        string[] values={Names[Tier].ToLowerInvariant(),Texture,Distance(Tier)+"%",Density+"%",Density+"%"};
-        for(int i=0;i<keys.Length;i++){
-            var key=new Regex(@"(?im)^([ \t]*"+keys[i]+@"[ \t]*=[ \t]*)[^;#\r\n]*?(?=[ \t]*(?:[;#]|\r?$))");
-            updated=key.IsMatch(updated)?key.Replace(updated,"${1}"+values[i],1):keys[i]+" = "+values[i]+nl+updated;
-        }
-        if(updated==body)return;
-        ini=ini.Remove(start,body.Length).Insert(start,updated);
+        string ini=exists?File.ReadAllText(file,new UTF8Encoding(false,true)):"",before=ini;
+        var values=Values(Tier);
+        ini=Write(ini,"picture",0,PictureKeys,values);
+        ini=Write(ini,"untested",PictureKeys,Keys.Length,values);
+        if(ini==before)return;
         Directory.CreateDirectory(Path.GetDirectoryName(file));
         string tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
         File.WriteAllText(tmp,ini,new UTF8Encoding(false));
         if(exists)File.Replace(tmp,file,null);else File.Move(tmp,file);
+    }
+    // Writes some keys of one section. Other lines, comments and sections stay as they are.
+    static string Write(string ini,string section,int from,int to,string[] values){
+        string nl=ini.Contains("\r\n")||ini.Length==0?"\r\n":"\n";
+        var head=new Regex(@"(?im)^[ \t]*\["+section+@"\][^\n]*(?:\n|$)");
+        var found=head.Match(ini);
+        if(!found.Success){if(ini.Length>0&&!ini.EndsWith("\n"))ini+=nl;ini+="["+section+"]"+nl;}
+        else if(!found.Value.EndsWith("\n"))ini+=nl;
+        found=head.Match(ini);
+        int start=found.Index+found.Length;
+        var next=new Regex(@"(?m)^[ \t]*\[").Match(ini,start);
+        string body=ini.Substring(start,(next.Success?next.Index:ini.Length)-start),updated=body;
+        for(int i=from;i<to;i++){
+            var key=new Regex(@"(?im)^([ \t]*"+Keys[i]+@"[ \t]*=[ \t]*)[^;#\r\n]*?(?=[ \t]*(?:[;#]|\r?$))");
+            updated=key.IsMatch(updated)?key.Replace(updated,"${1}"+values[i],1):Keys[i]+" = "+values[i]+nl+updated;
+        }
+        return updated==body?ini:ini.Remove(start,body.Length).Insert(start,updated);
     }
     public void Save(string file){
         string tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
@@ -303,7 +323,7 @@ sealed class Setup:Form{
             var cards=new[]{u,s,x};
             for(int i=0;i<3;i++){
                 cards[i].SetBounds(40+244*i,305+Offset,232,90);cards[i].Text=Profile.Names[i];
-                cards[i].Sub=new[]{"50","58","67"}[i]+"% scale  /  "+p.Distance(i)+"% draw";
+                cards[i].Sub=new[]{"50","58","67"}[i]+"% scale  /  "+p.Values(i)[2]+" draw";
             }
             Choose(p.Tier);
         }

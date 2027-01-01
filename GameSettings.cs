@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -16,6 +16,11 @@ sealed class GameOption {
     }
     public string Format(string v){
         if(v=="default"||v=="")return "Default";
+        if(Key=="prompts"){
+            if(v=="xbox")return "Xbox";
+            if(v=="playstation")return "PlayStation";
+            if(v=="keys")return "Keyboard";
+        }
         if(Key=="upscaler"&&v=="off")return "Game default (TAAU)";
         if(Key=="reflex"&&v=="boost")return "On + Boost";
         if(Key=="frame_generator"&&v=="xess")return "XeSS";

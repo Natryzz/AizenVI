@@ -51,6 +51,80 @@ class Startup : Form {
         g.FillRectangle(Brushes.White,x,129,92,3);
     }
 }
+static class DriveProfile {
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct Memory {
+        public uint size,load;
+        public ulong total,free,totalPage,freePage,totalVirtual,freeVirtual,extra;
+    }
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern bool GlobalMemoryStatusEx(ref Memory status);
+    public static ulong PhysicalMiB(){
+        Memory s=new Memory();s.size=(uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(Memory));
+        return GlobalMemoryStatusEx(ref s)?s.total>>20:0;
+    }
+    public static readonly string[] Labels={"Ultimate Edition","Vice City Pack","Weather cycle"};
+    static readonly string[] Flags={"ultimate.enabled","vice-city.enabled","cycle.disabled"};
+    public static string Flag(string home,int i){return Path.Combine(home,Flags[i]);}
+    public static bool Enabled(string home,int i){return File.Exists(Flag(home,i))!=(i==2);}
+    public static void Set(string home,int i,bool value){
+        Directory.CreateDirectory(home);
+        string path=Flag(home,i);
+        if(value!=(i==2)){
+            if(!File.Exists(path))using(File.Open(path,FileMode.CreateNew,FileAccess.Write)){}
+        }else if(File.Exists(path))File.Delete(path);
+    }
+    public static string PromptStyle(string menu){
+        string result=null;
+        if(File.Exists(menu))foreach(var line in File.ReadLines(menu)){
+            var kv=line.Split(new[]{'='},2);
+            if(kv.Length!=2||!kv[0].Trim().Equals("prompts",StringComparison.OrdinalIgnoreCase))continue;
+            var v=kv[1].Split(';','#')[0].Trim().ToLowerInvariant();
+            result=v=="xbox"||v=="playstation"||v=="auto"||v=="keys"?v:null;
+        }
+        return result;
+    }
+    public static void Apply(System.Collections.Specialized.StringDictionary env,string home,ulong mib,int threads){
+        Action<string,string> opt=(key,v)=>{
+            key="SUSPECT_NATIVE_"+key;
+            if(String.IsNullOrEmpty(env[key]))env[key]=v;
+        };
+        string settings=Path.Combine(home,@"data\7952987A\settings.ini");
+        string menu=Path.Combine(home,@"data\7952987A\menu_style.ini");
+        // Explicit prompts take precedence over the DualSense input preset.
+        string prompts=PromptStyle(menu);
+        if(prompts!=null)opt("PROMPTS",prompts);
+        // Match Darner on memory-constrained GPUs. Honor the explicit RRB choice.
+        if(mib>=14336 && !GameSettings.Configured(menu,"rrb"))opt("RRB","1");
+        if(mib>0 && mib<=16384){
+            opt("PIPELINE_BLOBS_MEMORY_MB","256");
+            opt("HOST_RAM_FLOOR_MB","1280");
+            opt("RAM_TRIM_SLICE_MB","2");
+            if(String.IsNullOrEmpty(env["SUSPECT_NATIVE_PRELOAD_CPU"]) &&
+               String.IsNullOrEmpty(env["SUSPECT_NATIVE_PRELOAD_JOBS"]) && !GameSettings.Configured(menu,"preload_workers") && !GameSettings.Configured(settings,"preload_workers"))
+                opt("PRELOAD_THREADS",threads>=4?"2":"1");
+        }
+        // Limit concurrent busy waiting on six-thread machines while keeping short wakeups cheap.
+        if(threads==6)opt("PC_JOB_LOOK","24x4");
+        string weather=env["SUSPECT_NATIVE_WEATHER"];
+        if(String.IsNullOrEmpty(weather)&&File.Exists(settings)){
+            foreach(string row in File.ReadLines(settings)){
+                string[] p=row.Split(';','#')[0].Split('=');
+                if(p.Length==2&&p[0].Trim().Equals("weather",StringComparison.OrdinalIgnoreCase))weather=p[1].Trim();
+            }
+        }
+        // The game wets the world in its rainy weathers, but lets no rain fall in free roam without this.
+        bool own=String.IsNullOrEmpty(weather)||weather.Equals("game",StringComparison.OrdinalIgnoreCase)||weather.Equals("default",StringComparison.OrdinalIgnoreCase);
+        if(own)opt("RAIN_FIX","1");
+        if(Enabled(home,2)&&(own||weather.Equals("rain",StringComparison.OrdinalIgnoreCase)))
+            opt("WEATHER_FIX","1");
+        var ids=new System.Collections.Generic.List<string>();
+        if(Enabled(home,0))ids.Add("9PN4LLBR8RCH");
+        if(Enabled(home,1))ids.Add("9PLVSSH8849X");
+        if(ids.Count>0 && String.IsNullOrEmpty(env["SUSPECT_NATIVE_XSTORE_LOCAL_DURABLE_IDS"]))
+            opt("OWNED",String.Join(",",ids));
+    }
+}
 class Play {
     public static volatile bool ready;
     static readonly Stopwatch startupClock=new Stopwatch();
@@ -98,26 +172,96 @@ class Play {
     }
 
 
+    // Pair a frame summary with its actual draw count. Keep the original report
+    // for legacy logs and exclude incomplete, startup and transition intervals.
+    internal static string SessionSummary(string file){return FrameReport(file,true);}
+    internal static string FrameReport(string file,bool summary=false) {
+        var inv=System.Globalization.CultureInfo.InvariantCulture;
+        var frame=new System.Text.RegularExpressions.Regex(@"::frames: ([\d.]+) fps, ([\d.]+) ms a frame, the longest ([\d.]+) ms.*?; (?:(\d+) fps with generated ones; )?(\d+) of (\d+) MiB");
+        var draw=new System.Text.RegularExpressions.Regex(@"::host: [\d.]+ fps, [\d.]+ ms/frame, (\d+) draws/frame");
+        var stats=new System.Text.RegularExpressions.Regex(@"Aizen interval: frames=(\d+) low1=([\d.]+) over50=(\d+) over100=(\d+) cpu=([\d.]+) ram_mib=(\d+) texture_wait_ms=([\d.]+) texture_make_ms=([\d.]+) buffer_ms=([\d.]+) gpu_wait_ms=([\d.]+) present_ms=([\d.]+) compile_ms=([\d.]+) program_wait_ms=([\d.]+)");
+        var output=new System.Text.StringBuilder();
+        System.Text.RegularExpressions.Match sample=null;
+        int draws=0;bool prev=false,generated=false;
+        int[] count=new int[2],met=new int[2],slow=new int[2],hitch=new int[2];double[] real=new double[2],seconds=new double[2],worst=new double[2];
+        string pipelines="";
+        foreach(string line in File.ReadLines(file)){
+            if(line.Contains(" of them from disk in "))pipelines=line;
+            if(line.Contains("::screen::generated: frame generation:")||line.Contains("the first pictures by XeSS:")){prev=false;sample=null;}
+            if(line.Contains("::frames: ") && line.Contains(" ms a frame,")){
+                sample=frame.Match(line);draws=0;continue;
+            }
+            if(sample==null||!sample.Success)continue;
+            if(line.Contains(" draws/frame")){
+                var d=draw.Match(line);if(d.Success)int.TryParse(d.Groups[1].Value,out draws);
+            }
+            if(!line.Contains("Aizen interval:"))continue;
+            var m=stats.Match(line);var f=sample.Groups;sample=null;
+            if(!m.Success||draws<1000){prev=false;continue;}
+            bool fg=f[4].Success;
+            bool include=prev&&fg==generated;prev=true;generated=fg;
+            if(!include)continue;
+            int mode=fg?1:0;
+            double fps=double.Parse(f[1].Value,inv);
+            count[mode]++;real[mode]+=fps;if(fps>=20)met[mode]++;
+            var g=m.Groups;
+            if(fps>0)seconds[mode]+=int.Parse(g[1].Value,inv)/fps;
+            slow[mode]+=int.Parse(g[3].Value,inv);hitch[mode]+=int.Parse(g[4].Value,inv);
+            worst[mode]=Math.Max(worst[mode],double.Parse(f[3].Value,inv));
+            output.AppendFormat(inv,"{0}  Real {1} FPS | Display {2} | {3} ms | 1% low {4} | {5} draws/frame | VRAM {6}/{7} MiB | CPU {8}% | RAM {9} MiB\r\n",
+                line.Length>=19?line.Substring(11,8):"UTC",f[1],fg?f[4].Value:"FG off",f[2],g[2],draws,f[5],f[6],g[5],g[6]);
+            output.AppendFormat(inv,"  Frames {0} | >50 ms {1} | >100 ms {2} | Longest {3} ms | Texture wait/create {4}/{5} | Buffer {6} | GPU wait {7} | Present {8} | Compile/wait {9}/{10}\r\n",
+                g[1],g[3],g[4],f[3],g[7],g[8],g[9],g[10],g[11],g[12],g[13]);
+        }
+        if(output.Length==0)return "";
+        var head=new System.Text.StringBuilder("World estimate, 5s intervals (UTC). Times in ms across overlapping threads. GPU wait is CPU time waiting for GPU progress.\r\n");
+        for(int i=0;i<2;i++)if(count[i]>0)head.AppendFormat(inv,"FG {0} | mean {1:F1} real FPS | at or above 20 in {2}/{3} intervals\r\n",i==1?"on":"off",real[i]/count[i],met[i],count[i]);
+        // Slow frames are kept apart from mean FPS, because a good mean can hide them.
+        for(int i=0;i<2;i++)if(seconds[i]>0)head.AppendFormat(inv,"FG {0} | per minute {1:F1} frames over 50 ms, {2:F1} over 100 ms | longest {3:F1} ms | {4:F1} min of play\r\n",
+            i==1?"on":"off",slow[i]*60/seconds[i],hitch[i]*60/seconds[i],worst[i],seconds[i]/60);
+        head.Append(PipelineReuse(pipelines));
+        if(summary)return head.ToString();
+        return head.Append(output).ToString();
+    }
+
+    // The engine's counters run for the whole session. Its last line has the totals.
+    internal static string PipelineReuse(string line){
+        var m=System.Text.RegularExpressions.Regex.Match(line??"",@" (\d+) made in \d+ ms of threads.*?, (\d+) of them from disk in ");
+        long made,disk;
+        if(!m.Success||!long.TryParse(m.Groups[1].Value,out made)||!long.TryParse(m.Groups[2].Value,out disk)||made<1||disk>made)return "";
+        var wait=System.Text.RegularExpressions.Regex.Match(line,@"; waited (\d+) ms");
+        return String.Format(System.Globalization.CultureInfo.InvariantCulture,"Pipelines, whole session | {0} of {1} reused from disk ({2:F1}%) | {3} compiled new{4}\r\n",
+            disk,made,Math.Floor(1000.0*disk/made)/10,made-disk,wait.Success?" | draws waited "+wait.Groups[1].Value+" ms":"");
+    }
+
     static string MeasureMode(string file, bool fg) {
         var inv=System.Globalization.CultureInfo.InvariantCulture;
         var regex=new System.Text.RegularExpressions.Regex(@"::frames: ([\d.]+) fps, [\d.]+ ms a frame, the longest ([\d.]+) ms.*?; (?:(\d+) fps with generated ones; )?(\d+) of (\d+) MiB");
-        int samples=0,over=0,peak=0,hitches=0;
+        int samples=0,over=0,peak=0,hitches=0,stepRisk=0,slowIntervals=0;
         var rates=new System.Collections.Generic.List<double>(); int met=0; var tail=new System.Collections.Generic.Queue<double>();
         double real=0,shown=0,longest=0,overRate=0,underRate=0,shaderWait=0,bufferWait=0;
         string build="unknown";
         bool paired=false,separate=false;
         double pending=-1;
+        double excessTotal=0;
+        int pendingExcess=0;
+        bool pendingHitch=false;
+        var bandHitches=new int[3];
+        var bandExcess=new double[3];
+        var drawPattern=new System.Text.RegularExpressions.Regex(@"(\d+) draws/frame");
         var realByLoad=new double[3]; var countByLoad=new int[3];
         string stall=""; double worstLogged=0; int pressure=0, detailed=0; bool scene=false,active=false,skip=true,rrb=false,enabled=false;
         foreach(var line in File.ReadLines(file)) {
             if(line.Contains("Aizen: XeSS dual-output pipeline ready"))paired=true;
             if(line.Contains("Aizen: using separate XeSS passes"))separate=true;
             if(pending>=0 && line.Contains(" draws/frame")){
-                var draws=System.Text.RegularExpressions.Regex.Match(line,@"(\d+) draws/frame");
+                var draws=drawPattern.Match(line);
                 if(draws.Success){
                     int count=int.Parse(draws.Groups[1].Value,inv);
                     int band=count<4500?0:count<6000?1:2;
                     realByLoad[band]+=pending;countByLoad[band]++;
+                    bandExcess[band]+=pendingExcess;
+                    if(pendingHitch)bandHitches[band]++;
                 }
                 pending=-1;
             }
@@ -163,19 +307,26 @@ class Play {
             double worst=double.Parse(m.Groups[2].Value,inv);
             longest=Math.Max(longest,worst);
             if(worst>=100)hitches++;
+            if(worst>1000.0/15)stepRisk++;
+            if(baseFps<15)slowIntervals++;
             shown+=fg?int.Parse(m.Groups[3].Value,inv):baseFps;
             int excess=int.Parse(m.Groups[4].Value,inv)-int.Parse(m.Groups[5].Value,inv);
             if(excess>0){over++;overRate+=baseFps;}else underRate+=baseFps;
             peak=Math.Max(peak,excess);
+            pendingExcess=Math.Max(0,excess);
+            excessTotal+=pendingExcess;
+            pendingHitch=worst>=100;
         }
         string label=build+" | "+(fg?"Generated frames on":"Generated frames off")+Environment.NewLine;
         if(samples==0)return "";
         if(fg && (paired||separate))label+=separate?"Separate XeSS passes used\r\n":"XeSS dual-output pipeline ready\r\n";
         var bands=new[]{"Under 4500","4500 to 5999","6000 or more"};
         for(int i=0;i<3;i++)if(countByLoad[i]>0)
-            label+=String.Format(inv,"{0} draws/frame | {1:F1} rendered FPS in {2} samples\r\n",bands[i],realByLoad[i]/countByLoad[i],countByLoad[i]);
+            label+=String.Format(inv,"{0} draws/frame | {1:F1} rendered FPS in {2} samples | {3} with a 100+ ms frame | mean excess {4:F0} MiB\r\n",bands[i],realByLoad[i]/countByLoad[i],countByLoad[i],bandHitches[i],bandExcess[i]/countByLoad[i]);
+        label+=String.Format(inv,"Simulation timing | {0}/{1} intervals with a frame over 66.7 ms | {2} averaged below 15 rendered FPS\r\n",stepRisk,samples,slowIntervals);
         rates.Sort();
         label+=String.Format(inv,"Median {0:F1} FPS | 10th percentile {1:F1} FPS (5-second averages)\r\n",(rates[(samples-1)/2]+rates[samples/2])/2,rates[(samples-1)/10]);
+        label+=String.Format(inv,"Mean VRAM over budget {0:F0} MiB (within budget counts as zero) | {1:P1} of intervals with a 100+ ms frame\r\n",excessTotal/samples,(double)hitches/samples);
         if(over>0 && over<samples)label+=String.Format(inv,"Average rendered FPS within budget {0:F1} ({1} samples), above budget {2:F1} ({3} samples)\r\n",underRate/(samples-over),samples-over,overRate/over,over);
         if(shaderWait>0 || bufferWait>0)label+=String.Format(inv,"Largest recorded times in long frames | graphics program wait {0:F1} ms | buffers {1:F1} ms\r\n",shaderWait,bufferWait);
         if(detailed>0)label+=String.Format(inv,"Process CPU use reached 95% in {0}/{1} detailed stalls of 100 ms or more. Longest detailed stall {2}\r\n",pressure,detailed,stall);
@@ -188,8 +339,11 @@ class Play {
         if(!Directory.Exists(logs))return;
         var files=Directory.GetFiles(logs,"suspect-native-play-*-native.log");
         Array.Sort(files,StringComparer.Ordinal);
-        var text=new System.Text.StringBuilder("AIZENVI 1.0.2   /   PERFORMANCE\r\n\r\nEstimated gameplay from the first full interval after 4000 MiB GPU use. Partial intervals at mode switches excluded.\r\nMenu time may be included. Compare similar routes.\r\n");
+        var text=new System.Text.StringBuilder("AIZENVI 1.0.4   /   PERFORMANCE\r\n\r\nWorld estimate starts after two consecutive intervals with at least 1000 draws/frame. Legacy logs use a 4000 MiB threshold.\r\nMenu time may be included. Compare similar routes.\r\n");
         for(int i=files.Length-1;i>=Math.Max(0,files.Length-3);--i){
+            string detail=FrameReport(files[i]);
+            if(detail.Length>0){text.AppendLine().AppendLine(Path.GetFileName(files[i])).AppendLine(detail);continue;}
+            if(System.Linq.Enumerable.Any(File.ReadLines(files[i]),line=>line.Contains("Aizen interval:"))){text.AppendLine(Path.GetFileName(files[i])+" | No complete world intervals.");continue;}
             string off=MeasureMode(files[i],false),on=MeasureMode(files[i],true);
             text.AppendLine().AppendLine(Path.GetFileName(files[i]));
             if(off.Length>0)text.AppendLine(off);
@@ -269,9 +423,12 @@ class Play {
             if(probe||portable){Distribution.Prepare(args);return;}
             RuntimeHome.Desktop=Array.IndexOf(args,"--local-profile")>=0;
             bool install=Array.IndexOf(args,"--install-update")>=0;
+            System.Threading.Tasks.Task<string> releaseCheck=null;
             if(!previewSetup){
                 RuntimeHome.RequireIdle();
                 if(!install&&Array.IndexOf(args,"--check")<0&&Updates.Route(args))return;
+                if(!install && Array.IndexOf(args,"--check")<0 && Array.IndexOf(args,"--resume-update")<0)
+                    releaseCheck=Extras.BeginUpdateCheck();
                 dir=Distribution.Prepare(args);
                 if(install)return;
             }
@@ -298,7 +455,7 @@ class Play {
             bool setup=p.Folder.Length==0 || Array.IndexOf(args,"--setup")>=0 || (Control.ModifierKeys&Keys.Shift)!=0;
             if(!check){
                 Directory.CreateDirectory(Extras.Home);
-                if(Array.IndexOf(args,"--resume-update")<0 && Extras.CheckUpdate())return;
+                if(Array.IndexOf(args,"--resume-update")<0 && Extras.CheckUpdate(releaseCheck))return;
             }
             if(p.Folder.Length==0){
                 string local=Path.Combine(dir,"AizenVI.controller");
@@ -306,12 +463,9 @@ class Play {
                 if(p.Folder.Length==0)p.Folder=Profile.Find(Environment.GetEnvironmentVariable("SUSPECT_NATIVE_GAME_DIR"));
             }
             if(setup&&!check){
-                using(var form=new Setup(p,null,null,dir)){
-                    if(form.ShowDialog()!=DialogResult.OK)return;
-                    Dashboard.EnabledOnLaunch=form.ShowDashboard;
+                using(var dashboard=new Dashboard(p,dir,config,false,true)){
+                    if(dashboard.ShowDialog()!=DialogResult.OK)return;
                 }
-                p.ApplyMode(dir);
-                p.Save(config);
             }
             if(p.Folder.Length==0)throw new Exception("Select the game folder in setup.");
             if(!setup&&!check&&Dashboard.Requested(args)){
@@ -328,6 +482,12 @@ class Play {
             info.RedirectStandardOutput=true;
             info.RedirectStandardError=true;
             var env=info.EnvironmentVariables;
+            // Local test controls only. Never alter a saved preset or the global environment.
+            if(RuntimeHome.Desktop){
+                if(Array.IndexOf(args,"--profile-native")>=0)env["AIZEN_PROFILE"]="1";
+                if(File.Exists(Path.Combine(dir,"AizenVI.shared-frame")) || Array.IndexOf(args,"--shared-frame")>=0)env["AIZEN_FRAME_PATH"]="shared";
+                if(Array.IndexOf(args,"--mirror-frame")>=0)env["AIZEN_FRAME_PATH"]="mirror";
+            }
             env["SUSPECT_NATIVE_PRELOAD_WINDOW"]="0";
             env["AIZEN_PREPARE_FIRST"]="1";
             env["SUSPECT_NATIVE_GAME_DIR"]=game;
@@ -336,7 +496,6 @@ class Play {
             env["SUSPECT_NATIVE_CACHE_DIR"]=RuntimeHome.Cache(dir);
             env["SUSPECT_NATIVE_MODS_DIR"]=Path.Combine(Extras.Home,"mods");
             env["SUSPECT_NATIVE_UPDATE_CHECK"]="0"; env["SUSPECT_NATIVE_LOG"]="info";
-            if(File.Exists(dir+"AizenVI.controller"))env["SUSPECT_NATIVE_MNK"]="0";
             env["SUSPECT_NATIVE_NO_PADS"]="0";
             if(RuntimeHome.Desktop){
                 env["SUSPECT_NATIVE_DLSS_PATH"]=Path.Combine(dir,"dlss");
@@ -345,7 +504,10 @@ class Play {
             string xess=Path.Combine(RuntimeHome.Desktop?dir:Extras.Home,"xess");
             if(Directory.Exists(xess))env["SUSPECT_NATIVE_XESS_PATH"]=xess;
             if(File.Exists(dir+"AizenVI.controller") && !GameSettings.Configured(Path.Combine(Extras.Home,@"data\7952987A\settings.ini"),"frame_generator") && String.IsNullOrEmpty(env["SUSPECT_NATIVE_FRAME_GENERATOR"]) && File.Exists(dir+@"xess\libxess_fg.dll") && File.Exists(dir+@"xess\libxell.dll"))env["SUSPECT_NATIVE_FRAME_GENERATOR"]="xess";
-            if(File.Exists(dir+"AizenVI.controller") && !GameSettings.Configured(Path.Combine(Extras.Home,@"data\7952987A\menu_style.ini"),"rrb") && String.IsNullOrEmpty(env["SUSPECT_NATIVE_RRB"]))env["SUSPECT_NATIVE_RRB"]="0";
+
+            ulong memoryMiB=DriveProfile.PhysicalMiB();
+            DriveProfile.Apply(env,Extras.Home,memoryMiB,Environment.ProcessorCount);
+            Mark("RAM MiB "+memoryMiB+" / RRB "+env["SUSPECT_NATIVE_RRB"]+" / job look "+env["SUSPECT_NATIVE_PC_JOB_LOOK"]+" / weather cycle "+env["SUSPECT_NATIVE_WEATHER_FIX"]);
             const string workers="SUSPECT_NATIVE_SUBRENDER_WORKERS";
             if(File.Exists(dir+"AizenVI.controller") && Environment.ProcessorCount==6 && String.IsNullOrEmpty(env[workers]) && Array.IndexOf(args,"--auto-workers")<0)env[workers]="5";
             if(check){
@@ -356,9 +518,10 @@ class Play {
             DateTime launch=DateTime.UtcNow.AddSeconds(-2);
             var status=new ProgressInfo();
             using(var process=new Process{StartInfo=info}){
+                ActivityBridge.Link presence=null;
                 process.OutputDataReceived+=delegate(object sender,DataReceivedEventArgs e){
                     status.Read(e.Data);
-                    if(e.Data=="aizen starting"){startingGame=true;Mark("Engine starting");}
+                    if(e.Data=="aizen starting"){if(!startingGame){startingGame=true;Mark("Engine starting");try{/* Our own id: the host ends once the game is up, and Discord drops the status of a process that is gone. */presence=new ActivityBridge.Link(Process.GetCurrentProcess().Id,x=>Mark("Discord "+x));}catch(Exception){Mark("Discord presence unavailable");}}}
 
                 };
                 process.ErrorDataReceived+=delegate(object sender,DataReceivedEventArgs e){
@@ -366,7 +529,7 @@ class Play {
                 };
                 startupClock.Restart();
                 process.Start();process.BeginOutputReadLine();process.BeginErrorReadLine();
-                Mark("Launch requested");
+                Mark("Launch requested (Darner streaming 30)");
                 var warmer=new System.Threading.Thread(()=>WarmStartup(dir,status)){
                     IsBackground=true,Name="Aizen startup reads",Priority=System.Threading.ThreadPriority.BelowNormal
                 };
@@ -381,6 +544,7 @@ class Play {
                 if(!cancelled&&!ready&&!process.HasExited&&(!setup||status.Started))
                     using(var splash=new Startup(process,status))splash.ShowDialog();
                 process.WaitForExit();
+                if(presence!=null)presence.Dispose();
                 Mark("Host pid="+process.Id+" exit="+process.ExitCode+" (0x"+process.ExitCode.ToString("X8")+") cancelled="+cancelled);
                 iconThread.Join(1500);Update(dir);
                 if(!cancelled&&process.ExitCode!=0)throw new Exception("Aizen exited with code "+process.ExitCode+".\n"+status.Error+"\nLogs are in "+Path.Combine(Extras.Home,"logs"));

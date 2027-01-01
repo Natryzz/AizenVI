@@ -15,8 +15,10 @@ using System.Collections.Generic;
 static class Extras {
     public static string Home {get{return RuntimeHome.Desktop?Path.Combine(RuntimeHome.Local,"home"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"app.aizeniv.build");}}
     public static string Hash(string path){
-        using(var sha=SHA256.Create())using(var f=File.OpenRead(path))
-            return BitConverter.ToString(sha.ComputeHash(f)).Replace("-","").ToLowerInvariant();
+        using(var f=File.OpenRead(path))return Hash(f);
+    }
+    internal static string Hash(Stream data){
+        using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(data)).Replace("-","").ToLowerInvariant();
     }
     static void Regular(string path){
         if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException("Linked folders and files are not supported.");
@@ -29,6 +31,7 @@ static class Extras {
         throw new IOException("Select the original Save or saves folder with a compatible 7952987A profile.");
     }
     public static string Import(string source,string home){
+        RuntimeHome.RequireClosed();
         source=FindSaves(source);
         string parent=Path.Combine(home,@"data\7952987A"),dest=Path.Combine(parent,"saves");
         if((dest+"\\").StartsWith(source+"\\",StringComparison.OrdinalIgnoreCase)||(source+"\\").StartsWith(dest+"\\",StringComparison.OrdinalIgnoreCase))
@@ -63,10 +66,10 @@ static class Extras {
             }
             if(Directory.Exists(dest)){
                 Directory.CreateDirectory(Path.GetDirectoryName(backup));Regular(Path.Combine(home,"backups"));
-                Directory.Move(dest,backup);moved=true;
+                SaveBackups.Move(dest,backup,3000);moved=true;
             }
-            try{Directory.Move(stage,dest);}
-            catch{if(moved&&!Directory.Exists(dest))Directory.Move(backup,dest);throw;}
+            try{SaveBackups.Move(stage,dest,3000);}
+            catch{if(moved&&!Directory.Exists(dest))SaveBackups.Move(backup,dest,15000);throw;}
             return moved?backup:null;
         }finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
     }
@@ -86,7 +89,7 @@ static class Extras {
     public static Button ButtonAt(Form f,string title,int left,int top,int width,int kind){
         var b=new ActionTile{Text=title,Kind=kind};b.SetBounds(left,top,width,50);f.Controls.Add(b);return b;
     }
-    static Form Panel(string name,int h){
+    internal static Form Panel(string name,int h){
         return new Form{Text="AizenVI  /  "+name,ClientSize=new Size(472,h),StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,MinimizeBox=false,MaximizeBox=false,BackColor=PaintKit.Ink,Font=new Font("Segoe UI",10)};
     }
     static Label Line(Form f,string title,int top,int width){
@@ -183,14 +186,18 @@ static class Extras {
             owner.DialogResult=DialogResult.OK;
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
-    public static bool CheckUpdate(){
-        try{
-            var task=Task.Run(delegate{
+    public static Task<string> BeginUpdateCheck(){
+        return Task.Run(delegate{
+            try{
                 var req=(HttpWebRequest)WebRequest.Create("https://api.github.com/repos/Natryzz/AizenVI/releases/latest");
-                req.UserAgent="AizenVI/1.0.2";req.Timeout=2500;req.ReadWriteTimeout=2500;
+                req.UserAgent="AizenVI/1.0.4";req.Timeout=2500;req.ReadWriteTimeout=2500;
                 using(var res=req.GetResponse())using(var sr=new StreamReader(res.GetResponseStream()))return sr.ReadToEnd();
-            });
-            if(!task.Wait(2800))return false;
+            }catch(Exception){return "";}
+        });
+    }
+    public static bool CheckUpdate(Task<string> task){
+        try{
+            if(task==null||!task.Wait(2800)||String.IsNullOrEmpty(task.Result))return false;
             string tag=Newer(task.Result);
             if(tag==null)return false;
             string digest=AssetHash(task.Result,tag);
