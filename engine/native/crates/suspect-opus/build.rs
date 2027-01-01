@@ -127,5 +127,9 @@ fn main() {
     }
     let mut b = cc::Build::new();
     setup(&mut b);
+    // The game itself needs AVX2, so the whole decoder may have it. It is the largest part of the sound's time.
+    if x86 && msvc {
+        b.flag("/arch:AVX2").flag_if_supported("/Ob3");
+    }
     b.files(&common).compile("suspect_opus");
 }
