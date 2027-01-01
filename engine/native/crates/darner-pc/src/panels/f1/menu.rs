@@ -17,7 +17,7 @@ use crate::panels::words::{say, with};
 
 /// A control's name in the language shown.
 fn control_name(key: &str) -> String {
-    crate::panels::f1::base::core::i18n::text(&format!("look.bind.{key}")).to_owned()
+    crate::panels::f1::base::core::i18n::text(&crate::panels::f1::base::mouse::name_key(key)).to_owned()
 }
 
 /// The menu's actions, as bits of what is held.

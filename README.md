@@ -38,7 +38,8 @@ Choose **Dashboard** under **Startup** to see the launcher before each game, or 
 | Hold **Ctrl** when opening AizenVI | Open the dashboard once |
 | Hold **Shift** when opening AizenVI | Run setup again |
 | **F1** or **F10** in game | Open the in-game menu |
-| **F9** in game | Cycle through the performance overlay |
+| **F10** in game | Open **Interface → Start → Show launcher on startup** to change the next launch |
+| **F9** in game | Cycle through FPS only, compact, full and off |
 | **F4** in game | Show or hide the FPS line |
 
 Upgrading from 1.0.4 or earlier? Your settings and saves stay. The engine is a different one, so shaders are prepared once more at the first start.
