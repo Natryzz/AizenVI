@@ -12,7 +12,7 @@
 
 extern crate alloc;
 
-pub mod suspect;
+pub mod darner;
 pub mod fs;
 pub mod hook;
 pub mod lock;

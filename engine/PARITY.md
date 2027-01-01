@@ -41,7 +41,7 @@ Rows added from Darner because their code is in the base:
 - Controls: move, aim and trigger bindings, right-stick look keys, mouse buttons and wheel, vehicle driving, radial-wheel and game-menu mouse input. The Darner layout loads Darner's `bindings.ini` when first used or selected in F1. Existing Classic PC, Modern PC and Custom profiles remain available. F1 uses the same live controls store as the game and saves bindings to `controls.ini`.
 - ReBAR (Memory; off by default, as Darner ships it)
 - Tools: Darner folder, shader cache folder, preload workers. Darner's ACTIONS (reset all to play defaults, export save, import save, auto-detect run again with UNDO, zip logs for a bug report, close, save and close game, save and restart now, save for next start), the profiles and the base's settings export and import are on the action bar under every tab; the base's restart is its SAVE AND RESTART NOW
-- Lighting, all of Darner's rows in its order (`darner-hle` `settings/lighting.rs`): light estimate, gray shadow lift (live), exposure (the base's own `SUSPECT_NATIVE_EXPOSURE` row, with Darner's name and help), gamma (the base's), neutral probe light, reflection estimate, fog cap, water light, heap defrag and heat haze, distant RT shadows, foliage speck fix, mirror light
+- Lighting, all of Darner's rows in its order (`darner-hle` `settings/lighting.rs`): light estimate, gray shadow lift (live), exposure (the base's own `DARNER_EXPOSURE` row, with Darner's name and help), gamma (the base's), neutral probe light, reflection estimate, fog cap, water light, heap defrag and heat haze, distant RT shadows, foliage speck fix, mirror light
 - Picture > Ray tracing: the ray tracing mode (hardware, software, off; off is the non-RT mode for weaker cards)
 
 Rows shown dimmed, with a note saying why:
@@ -50,9 +50,9 @@ Rows shown dimmed, with a note saying why:
 - Every row of Frame generation and Display and info (CARRY.md lists each and whose code it drives)
 
 Picture and Screen effects (F1 > Picture, F1 > Screen effects; `settings/picture.rs`, `apps/darner/src/picture.rs`), in Darner's order and with Darner's names:
-- PRESETS: Darner's six presets on the base's rows (console, resolution, upscaler mode, texture detail) and on the Lighting rows where those are in (`SUSPECT_NATIVE_MENU_RT`, `SUSPECT_NATIVE_AMBIENT`, `SUSPECT_NATIVE_AMBIENT_SPECULAR`, `SUSPECT_NATIVE_AMBIENT_AIR`). Left and right show one, Enter applies it. The base's Performance preset stays beside it in the classic program alone; in the native one its two rows are set by hand or by a preset.
-- Resolution (the base's resolution row covers Darner's Series X, Series S and picture size rows), console, aspect ratio (`SUSPECT_NATIVE_ASPECT`, through the base's native output profile), DLSS/FSR4 mode (the base's upscaler and upscaler mode), frame rate cap (the base's: 30/40/60, the title's own cap), NVIDIA Reflex (the base's, default on), GPU (`SUSPECT_NATIVE_ADAPTER`), DLSS model, sharpen amount (the base's upscaler sharpening, 0 to 1), sharpener NIS/CAS (`SUSPECT_NATIVE_SHARPENER`), texture LOD bias (`SUSPECT_NATIVE_MIP_BIAS`).
-- Screen effects: vignette, dark screen edges, screen overlay and depth of field (shader patterns at translation), aim and speed vignette and lens flare (title patches), weather (`SUSPECT_NATIVE_WEATHER=classic`). All effects off by default, as Darner ships them.
+- PRESETS: Darner's six presets on the base's rows (console, resolution, upscaler mode, texture detail) and on the Lighting rows where those are in (`DARNER_MENU_RT`, `DARNER_AMBIENT`, `DARNER_AMBIENT_SPECULAR`, `DARNER_AMBIENT_AIR`). Left and right show one, Enter applies it. The base's Performance preset stays beside it in the classic program alone; in the native one its two rows are set by hand or by a preset.
+- Resolution (the base's resolution row covers Darner's Series X, Series S and picture size rows), console, aspect ratio (`DARNER_ASPECT`, through the base's native output profile), DLSS/FSR4 mode (the base's upscaler and upscaler mode), frame rate cap (the base's: 30/40/60, the title's own cap), NVIDIA Reflex (the base's, default on), GPU (`DARNER_ADAPTER`), DLSS model, sharpen amount (the base's upscaler sharpening, 0 to 1), sharpener NIS/CAS (`DARNER_SHARPENER`), texture LOD bias (`DARNER_MIP_BIAS`).
+- Screen effects: vignette, dark screen edges, screen overlay and depth of field (shader patterns at translation), aim and speed vignette and lens flare (title patches), weather (`DARNER_WEATHER=classic`). All effects off by default, as Darner ships them.
 
 Shown dimmed, with a note, because their feature is not in this build:
 - RT build (hardware), RT hit triangles (HW), RT compaction (HW): the base always builds the title's ray-tracing structures its own way (positions kept and compaction when the title asks), so Darner's three choices have nothing to choose between.
@@ -74,14 +74,14 @@ Each needs a part of Darner's renderer the base does not have; none is within re
 
 | Row (variable, Darner's default) | Darner's code | What it depends on |
 |---|---|---|
-| Relay (`SUSPECT_NATIVE_RELAY`, 2) | `shadow.rs` `relay()`, `host.rs` `relay_exact` and the relay's fetches (Darner's `shadow.rs` is 18,727 lines against the base's 5,624, `host.rs` 27,698 against 19,742) | the submission relay: the title's lists sent from a thread of Darner's |
-| Card steps (`SUSPECT_NATIVE_CARD_STEPS`, 2) | `host/card_steps.rs`, 4,921 lines | the relay's exact wait (`relay_exact`), Darner's flights and landing |
-| Constants after placed copies (`SUSPECT_NATIVE_PLACED_FILLS`, off) | in `host/card_steps.rs` | card steps |
-| Narrow GPU barriers (`SUSPECT_NATIVE_NARROW_BARRIERS`, off) | `host/place.rs`, 1,197 lines | copies done on the card at their place in the list (`SUSPECT_NATIVE_COPIES_IN_PLACE`), `gpuskip`, `barstat`, `marks` |
-| Indirect batch (`SUSPECT_NATIVE_INDIRECT_BATCH`, 2) | `draw.rs` `batches` and the batched clamps (Darner's `draw.rs` 14,178 lines against 8,509; `indirect.rs`) | Darner's clamp passes and `HostList::batch_written` |
-| Constants heap in place (`SUSPECT_NATIVE_PORT_CONSTANTS`, auto) | `port.rs` (531), `inplace.rs`, `darner-hle` `xmem.rs` | the renderer port (`ported_core_*`, 7 files) |
-| Thin lists (`SUSPECT_NATIVE_THIN`, on) | `list/thin.rs`, 1,904 lines | the line of submissions (`queue/behind.rs`, 1,806 lines) |
-| Join parts (`SUSPECT_NATIVE_JOIN_PARTS`, 8) | `host.rs` `joins` | the line of submissions and `ahead_of_writes` |
-| Async submit (`SUSPECT_NATIVE_ASYNC_SUBMIT`, off) | `queue/behind.rs` | the relay and lists cut at their waits |
-| Narrow bake waits (`SUSPECT_NATIVE_BAKE_FLUSH_NARROW`, on) | `host/settlers.rs` (368), `draw.rs` `flush_for_bake` | texture uploads ahead of use and their slot flips (`SUSPECT_NATIVE_UPLOAD_AHEAD`), which the base lacks |
+| Relay (`DARNER_RELAY`, 2) | `shadow.rs` `relay()`, `host.rs` `relay_exact` and the relay's fetches (Darner's `shadow.rs` is 18,727 lines against the base's 5,624, `host.rs` 27,698 against 19,742) | the submission relay: the title's lists sent from a thread of Darner's |
+| Card steps (`DARNER_CARD_STEPS`, 2) | `host/card_steps.rs`, 4,921 lines | the relay's exact wait (`relay_exact`), Darner's flights and landing |
+| Constants after placed copies (`DARNER_PLACED_FILLS`, off) | in `host/card_steps.rs` | card steps |
+| Narrow GPU barriers (`DARNER_NARROW_BARRIERS`, off) | `host/place.rs`, 1,197 lines | copies done on the card at their place in the list (`DARNER_COPIES_IN_PLACE`), `gpuskip`, `barstat`, `marks` |
+| Indirect batch (`DARNER_INDIRECT_BATCH`, 2) | `draw.rs` `batches` and the batched clamps (Darner's `draw.rs` 14,178 lines against 8,509; `indirect.rs`) | Darner's clamp passes and `HostList::batch_written` |
+| Constants heap in place (`DARNER_PORT_CONSTANTS`, auto) | `port.rs` (531), `inplace.rs`, `darner-hle` `xmem.rs` | the renderer port (`ported_core_*`, 7 files) |
+| Thin lists (`DARNER_THIN`, on) | `list/thin.rs`, 1,904 lines | the line of submissions (`queue/behind.rs`, 1,806 lines) |
+| Join parts (`DARNER_JOIN_PARTS`, 8) | `host.rs` `joins` | the line of submissions and `ahead_of_writes` |
+| Async submit (`DARNER_ASYNC_SUBMIT`, off) | `queue/behind.rs` | the relay and lists cut at their waits |
+| Narrow bake waits (`DARNER_BAKE_FLUSH_NARROW`, on) | `host/settlers.rs` (368), `draw.rs` `flush_for_bake` | texture uploads ahead of use and their slot flips (`DARNER_UPLOAD_AHEAD`), which the base lacks |
 

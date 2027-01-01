@@ -137,7 +137,7 @@ sealed partial class Dashboard {
         if(page==0){
             Section(g,"Set up AizenVI","Choose your game folder and check the components before playing.");
             Row(g,194,"1    Game folder",ready?profile.Folder:"Select the folder containing common.rpf","Choose folder",Pick);
-            Row(g,272,"2    AizenVI engine",File.Exists(Path.Combine(dir,"darner.exe"))?"Installed":"Check installation","Open folder",()=>Open(dir));
+            Row(g,272,"2    Darner engine",File.Exists(Path.Combine(dir,"darner.exe"))?"Installed":"Check installation","Open folder",()=>Open(dir));
             Row(g,350,"3    Import saves","Optional","Import",Import);
             Row(g,428,"4    Shader preparation","Prepared automatically before play","View logs",Logs);
             Row(g,506,"5    Console & graphics",profile.Label,"Choose preset",GraphicsPage);

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds a Suspect Native PR's title, push body and full body from the draft, and prints their SHA-256.
+  Builds a Darner PR's title, push body and full body from the draft, and prints their SHA-256.
 
 .DESCRIPTION
   The draft (the subsession's <row>-pr-body.md): line 1 "Title: <title>", a line "---", then the body.

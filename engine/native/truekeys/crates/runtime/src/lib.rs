@@ -28,7 +28,7 @@ pub unsafe fn truekeys_start(image_base: usize, folder: alloc::vec::Vec<u16>, he
     if !hooks::set_game_base(image_base) {
         return false;
     }
-    truekeys_host::suspect::set(folder, held_out, says);
+    truekeys_host::darner::set(folder, held_out, says);
     win::init(image_base, (0, 0));
     log::open();
     log::line(format_args!("TrueKeys {}, the game at {image_base:#x}", env!("CARGO_PKG_VERSION")));

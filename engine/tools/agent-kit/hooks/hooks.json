@@ -1,5 +1,5 @@
 {
-  "description": "suspect-agent-kit: cleanroom-guard refuses reads, searches, git commands and web diff views that would open a clean room's forbidden paths or refs",
+  "description": "darner-agent-kit: cleanroom-guard refuses reads, searches, git commands and web diff views that would open a clean room's forbidden paths or refs",
   "hooks": {
     "PreToolUse": [
       {

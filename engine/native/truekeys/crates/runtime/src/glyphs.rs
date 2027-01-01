@@ -147,6 +147,16 @@ struct State {
     logged_tokens: Vec<String>,
 }
 
+impl State {
+    /// The settings were read again.
+    fn takes(&mut self, cfg: Config) {
+        self.cfg = cfg;
+        // (What was found by the former ones.)
+        self.caps.clear();
+        self.logged_tokens.clear();
+    }
+}
+
 static STATE: Lock<Option<State>> = Lock::new(None);
 static NEXT_REFRESH: AtomicU64 = AtomicU64::new(0);
 static FINDS: AtomicU32 = AtomicU32::new(0);
@@ -220,7 +230,7 @@ fn refresh(st: &mut State) {
             log::line(format_args!("settings: {INI} read ({} problem lines)", notes.len()));
             // truekeys.log only with `log = on` (the run log follows the same setting).
             log::set_enabled(cfg.log || cfg.log_reads);
-            st.cfg = cfg;
+            st.takes(cfg);
             set_walk_stick_icons(st);
             changed = true;
         }
@@ -565,11 +575,20 @@ unsafe fn kbm_icons(list: *mut u32, count: usize) {
     }
 }
 
-/// The picture for a game icon number while a controller is in use: its sticks, and a
-/// PlayStation controller's buttons.
+/// The picture for a game icon number while a controller is in use: its sticks and the
+/// game's own buttons, or the buttons of the controller in use.
 fn pad_icon(icon: u32) -> u32 {
     if PAD_PICTURES.load(Ordering::Relaxed) {
-        icons::pad_icon(icon, truekeys_controls::runtime::pad_is_playstation())
+        use truekeys_controls::runtime::{forced_prompts, pad_is_nintendo, pad_is_playstation};
+        let style = match forced_prompts() {
+            1 => icons::PadPrompts::Xbox,
+            2 => icons::PadPrompts::PlayStation,
+            3 => icons::PadPrompts::Nintendo,
+            _ if pad_is_playstation() => icons::PadPrompts::PlayStation,
+            _ if pad_is_nintendo() => icons::PadPrompts::Nintendo,
+            _ => icons::PadPrompts::Xbox,
+        };
+        icons::pad_icon(icon, style)
     } else {
         icon
     }
@@ -1065,10 +1084,27 @@ unsafe extern "system" fn hint_pre_update(w: usize, b: usize) -> u64 {
         return r;
     }
     let tok_p = (w as *const u8).add(0x160).cast::<usize>().read_unaligned();
-    if tok_p < 0x10000 || !truekeys_host::sys::readable(tok_p) {
+    if tok_p < 0x10000 {
         return r;
     }
-    let tok = c_text(tok_p as *const u8, 96);
+    // No `sys::readable` here: this runs for every widget without icons on every update (hundreds in the phone's
+    // messages), and VirtualQuery walks to the end of the region, milliseconds in a large one. The token is copied
+    // instead, page by page.
+    let mut buf = [0u8; 96];
+    let first = buf.len().min(0x1000 - (tok_p & 0xFFF));
+    if !truekeys_host::os::read_memory(tok_p, &mut buf[..first]) {
+        return r;
+    }
+    if first < buf.len() && !buf[..first].contains(&0) && !truekeys_host::os::read_memory(tok_p + first, &mut buf[first..]) {
+        return r;
+    }
+    let bytes = &buf[..buf.iter().position(|&c| c == 0).unwrap_or(buf.len())];
+    // Only `INPUT...` tokens are ever nudged, unless a confirmation hint is being watched.
+    let tildes = bytes.iter().take_while(|&&c| c == b'~').count();
+    if !check_confirm && !bytes[tildes..].starts_with(b"INPUT") {
+        return r;
+    }
+    let tok = String::from_utf8_lossy(bytes).into_owned();
     let th = tok.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, c| (h ^ c as u64).wrapping_mul(0x100_0000_01b3));
     let confirm_refresh = check_confirm && refresh_confirmation_hint(w, &tok, th, now);
     let nudge = confirm_refresh || count == 0 && flags & 2 == 0 && tok.trim_start_matches('~').starts_with("INPUT") && {
@@ -1108,6 +1144,28 @@ unsafe extern "system" fn hint_pre_update(w: usize, b: usize) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_key_that_was_changed_while_the_game_runs_has_its_new_picture() {
+        let read = |key: &str| Config::parse(&alloc::format!("[foot]\n{key} = JUMP\n")).0;
+        let mut st = State {
+            cfg: read("Space"),
+            ini_stamp: 0,
+            state: "foot",
+            keycaps: keycap_codes(),
+            map: Vec::new(),
+            url: None,
+            logged_states: Vec::new(),
+            caps: alloc::collections::BTreeMap::new(),
+            logged_tokens: Vec::new(),
+        };
+        let shown = |st: &mut State| keycap_for(st, "JUMP", "JUMP").expect("a picture");
+        let before = shown(&mut st);
+        st.takes(read("J"));
+        assert_ne!(shown(&mut st), before);
+        st.takes(read("Space"));
+        assert_eq!(shown(&mut st), before);
+    }
 
     #[test]
     fn the_snap_guns_actions_by_hash() {

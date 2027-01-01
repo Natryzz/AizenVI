@@ -118,6 +118,7 @@
 //   dword at +12 of the buffer that descriptor names (0x1794, no per-lane address; 0x17A0-0x17B4), are
 //   the same in every lane once that descriptor is.
 
+#include "thirds.hlsli"
 #include "view_heap_layout.hlsli"
 
 static uint _31330;
@@ -136,7 +137,7 @@ RaytracingAccelerationStructure scene0 : register(t248, space1);
 RaytracingAccelerationStructure scene1 : register(t249, space1);
 // The host top level of structure view 2 (table at root parameter 1, +0xE0: site 7).
 RaytracingAccelerationStructure scene2 : register(t250, space1);
-// The layer's copies of its bottom levels' triangle positions (crates/suspect-gpu/src/rt.rs, Range):
+// The layer's copies of its bottom levels' triangle positions (crates/darner-gpu/src/rt.rs, Range):
 // a copy is dword 0 the geometries G, dwords 1..G each geometry's first triangle, dword G + 1 the
 // triangles, then from byte 4 (G + 2) 36 bytes a triangle: its vertices' float3 in index order,
 // in the bottom level's space. Read only.
@@ -172,7 +173,7 @@ void rt_count(uint i, bool lanes)
     if (WaveIsFirstLane() && n != 0u)
     {
         uint was;
-#ifndef SUSPECT_NATIVE_NO_RAYS_HLSLI
+#ifndef DARNER_NO_RAYS_HLSLI
         rt_counts.InterlockedAdd(RT_COUNTS_AT + 4u * i, n, was);
 #endif
     }
@@ -191,7 +192,7 @@ float4 cbv_row(ByteAddressBuffer b, uint o, uint row)
     return asfloat(b.Load4(o + (row << 4u)));
 }
 // The bytes (0, 4, 8 or 12) by which the raw view at each host view heap slot begins before the
-// console's view (suspect_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
+// console's view (darner_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
 // view from the heap, except where the sum passes 2^32, as the translation does.
 ByteAddressBuffer view_shifts : register(t253, space1);
 // The same with the slot's shift read already (the table views' sh_ in comp_main).
@@ -11713,7 +11714,7 @@ void comp_main()
                             }
                             float _29043 = mad(asfloat(_29035), float(_245), float(_244));
                             precise float _29044 = 3.0f * _29043;
-                            uint _29048 = uint((_29043 == 0.0f) ? 0.0f : _29044);
+                            uint _29048 = whole_thirds((_29043 == 0.0f) ? 0.0f : _29044);
                             bool _29049 = 0u == _28980;
                             uint _29182;
                             uint _29183;

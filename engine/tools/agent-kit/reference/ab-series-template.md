@@ -32,9 +32,9 @@ Runs start only after the gates or tests have finished (no cargo job during a ga
      empty folder in the notes folder, warmed as in step 6.
    - **Two builds (main against a branch, or against a PR):** `LayerDir` = `{{MAIN_WORKTREE}}` with `CacheDir` =
      `{{NOTES}}\cache-main`, and `AltLayerDir` = `{{BRANCH_WORKTREE}}` with `AltCacheDir` = `{{NOTES}}\cache-new`. Both
-     folders are new and empty. **Never the play-warmed cache (`SUSPECT_NATIVE_CACHE_DIR`, else `cache` in `SUSPECT_NATIVE_HOME` or `%LOCALAPPDATA%\darner`) on one side.** Record the
+     folders are new and empty. **Never the play-warmed cache (`DARNER_CACHE_DIR`, else `cache` in `DARNER_HOME` or `%LOCALAPPDATA%\darner`) on one side.** Record the
      play-warmed cache's file count and size before and after; it must not change.
-   - The default path: {{DEFAULT_PATH_NOTE}} (for example `SUSPECT_NATIVE_THIN=0` on both arms when the change is bypassed with
+   - The default path: {{DEFAULT_PATH_NOTE}} (for example `DARNER_THIN=0` on both arms when the change is bypassed with
      thin lists on, and the PR says so).
 4. Build: `cargo build --release --locked -p darner --features bench-remote` (record each exe's SHA-256).
 5. Back up the live saves and `darner-settings.txt` with a SHA-256 list (their paths: `this-pc.md` in the data folder).
@@ -102,7 +102,7 @@ Runs start only after the gates or tests have finished (no cargo job during a ga
 
 **The changed code must be shown to run**
 - The warm-up of the "on" arm (or its first run) needs a log line or counter from the changed code; if there is none,
-  stop the series and tell your user. A default such as `SUSPECT_NATIVE_THIN=1` can route around the changed code entirely.
+  stop the series and tell your user. A default such as `DARNER_THIN=1` can route around the changed code entirely.
 - Plan that evidence with the code: a counter or a once-per-kind info line, not one that stops after the first few calls.
 
 **Runs and caches**
@@ -111,7 +111,7 @@ Runs start only after the gates or tests have finished (no cargo job during a ga
   switch or a `LayerDir` pointing at a deleted folder spoils a series). `Res` `1440`, `Dlss` `off` come from the base
   (AGENTS.md "The settings for ROADMAP tasks"). Copy the base back after the series.
 - Each side at least twice, counting from the second run of a new exe (AGENTS.md "Like with like"). The kit sets
-  `SUSPECT_NATIVE_CACHE_DIR`, so a new exe has no first-start preload window.
+  `DARNER_CACHE_DIR`, so a new exe has no first-start preload window.
 - One build with a switch on and off: change `LayerSettings` between runs, alternating the arms; both share one cache.
 - **Why two builds both get new caches:** `bench.ps1` ends the game with `Stop-Process -Force` (no save at exit), and
   under host memory pressure darner saves its pipeline library at most every 600 s (`pipeline/library.rs`,

@@ -4,7 +4,7 @@ Made from Darner's source (`settings/look.rs`, `extra.rs`, `menu.rs`, `neural.rs
 
 The last column is the plan from before the menu was merged. Which rows are dim now, and what they say, is in `crates/darner-pc/src/panels/f1/base/ready.rs` (`not_ready`).
 
-Without Expert, tabs are joined: Picture (with Screen effects, Lighting, Shadows, Frame generation, Memory), Display (with Stats panel), Advanced (with Tools), and rows for experts are hidden; the search finds all. (FRAME GEN TYPE is hidden only as long as nobody chose there.) It takes words from an input method too, in the language shown or in English.
+Without Expert, tabs are joined: Picture (with Screen effects, Lighting, Shadows, Frame generation, Memory), Display (with Stats panel), Advanced (with Tools), and rows for experts are hidden; the search finds all. (MFG UNLOCKER is hidden only on cards it is not for: it shows on an RTX 20, 30 and 40.) It takes words from an input method too, in the language shown or in English.
 
 Rows in this list by state (QUICK counts twice): nat-ext 2, nat-f3 16, nat-hud 5, nat-keys 15, nat-menu 45, nat-nr 9, nothing to do 4, nobody 95, works 145.
 
@@ -38,20 +38,23 @@ The rows players change most (each is in its own tab too), then the pinned rows 
 | Row | Setting key | Native program |
 | --- | --- | --- |
 | Resolution | `resolution` | works |
-| Console | `console` | works, from the next start (`SUSPECT_NATIVE_CONSOLE`; `darner run … --console` goes before it). With no choice made a card of 8 GB or less is a Series S, any other a Series X |
-| Aspect ratio | menu `aspect_ratio` | works, from the next start: 2304x1440, 3440x1440, 5120x1440 or 1920x1440 in place of 2560x1440 (`engine/shapes.rs`) |
+| Console | `console` | works, from the next start (`DARNER_CONSOLE`; `darner run … --console` goes before it). With no choice made a card of 8 GB or less is a Series S, any other a Series X |
+| Aspect ratio | menu `aspect_ratio` | works, from the next start: 2304x1440, 3440x1440, 5120x1440, 2160x1440 or 1920x1440 in place of 2560x1440 (`engine/shapes.rs`) |
+| Ultrawide compatibility | menu `ultrawide` | works, from the next start (`engine/budget.rs`, `engine/wide_interface.rs`): the interface's picture is as wide as the output. "Auto" is for outputs more than 1 % wider or narrower than 16:9 (21:9, 16:10, 4:3): their interface has their shape; "Enabled" is for any wider one too |
+| Ultrawide UI scale | menu `ultrawide_scale` | works, from the next start: the height of that picture, 2160 at 100 %. There only while the interface is that wide; HUD placement and HUD scale are not there then |
 | Supersampling | menu `supersampling` | works, from the next start: 3840x2160 (2560x1440 on Series S) brought down to the Resolution, or nothing, as in Darner (`settings/shape.rs`) |
 | Stretch to the window | menu `stretch` | works |
 | Bars beside the pause menu and map | menu `pause_bars` | works |
 | Black bars in cutscenes | menu `cutscene_bars` | works |
-| Upscaler | `upscaler` | works |
+| Upscaler | `upscaler` | works; says so when the one chosen is not to be had (DLSS on a card without it) |
 | DLSS/FSR4 | `upscaler_mode` | works |
-| Render scale (title's) | `scaling_mode` | works, from the next start (`scale.rs`); only under the game's own upscaler |
+| Render scale (title's) | `scaling_mode` | works, from the next start (`scale.rs`); only under the game's own upscaler. Not chosen, the game draws two thirds of the output, and the row says so: every pixel is "1/1" chosen by hand |
 | Frame rate cap | `frame_rate` | works |
 | NVIDIA Reflex | `reflex` | works |
 | NVIDIA Frame Warp | `frame_warp` | nat-hud |
 | Frame Warp reach | `frame_warp_reach` | nat-hud |
 | GPU | menu `adapter` | works, from the next start |
+| Monitor | menu `monitor` | works, from the next start: the window, HDR and the window of the preparation open there; one that is unplugged leaves the main one (`system/screens.rs`) |
 
 ### Upscaler
 
@@ -65,10 +68,11 @@ The rows players change most (each is in its own tab too), then the pinned rows 
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
-| Texture LOD bias | menu `mip_bias` | works |
-| Anisotropic filtering | menu `aniso` | nat-menu (the native program reads `SUSPECT_NATIVE_ANISO` at its start; the row has to hand it over) |
+| Texture LOD bias | menu `mip_bias` | works; Off and 0.00 add nothing. What the engine adds for its upscaler is for the rays' samplers alone (`samplers::RAYS`); Auto (DLSS) is the same number for the picture |
+| Anisotropic filtering | menu `aniso` | nat-menu (the native program reads `DARNER_ANISO` at its start; the row has to hand it over) |
 | Temporal anti-aliasing | `taa` | works |
 | Draw distance | `draw_distance` | works |
+| Car detail distance | `car_detail_distance` | works (`engine/car_detail.rs`) |
 
 ### World
 
@@ -84,7 +88,8 @@ The rows players change most (each is in its own tab too), then the pinned rows 
 | Ray tracing | menu `ray_tracing` | works |
 | Ray Reconstruction (DLSS) | menu `ray_reconstruction` | works; says what it does now, or why nothing |
 | Ray Reconstruction preset | menu `rr_preset` | works |
-| Raw reflections (Beer RR) | menu `rr_raw` | works, from the next start, with Ray Reconstruction on; says what becomes of it now. The start before it makes `render.raw.pack` (the raw forms of five programs), beside `render.pack`, which stays as it is |
+| Raw reflections (Beer RR) | menu `rr_raw` | works, from the next start, with Ray Reconstruction on; says what becomes of it now. The start before it, or a start that finds it missing (`render/rr/made.rs`), makes `render.raw.pack` (the raw forms of the programs behind the reflections and the light), beside `render.pack`, which stays as it is |
+| Water reflections filter | menu `water_filter` | works (`rows::set`, at once): `DARNER_WATER_FILTER`, `render/smooth/water.rs`; nothing while Ray Reconstruction makes the pictures |
 | Reflection quality | `reflection_quality` | works |
 | RT build (hardware) | menu `hw_rt_host` | works (one choice: there is one way) |
 | RT hit triangles (HW) | menu `hw_rt_positions` | works (one choice: there is one way) |
@@ -102,7 +107,7 @@ The rows players change most (each is in its own tab too), then the pinned rows 
 | Particle quality | `particle_quality` | works |
 | Subsurface scattering | `subsurface_scatter_quality` | works |
 | Tessellation | `tessellation` | works |
-| Asynchronous compute | `async_compute_enabled` | works |
+| Asynchronous compute | `async_compute_enabled` | does nothing with more than the engine's own recording threads, as it is by default: its switch is held off then (`engine/threads.rs`) |
 | Light through thin surfaces | `alpha_transmission` | works |
 | Ray-tracing structure quality | `bvh_quality` | works |
 | Damage models | `damage_models_enabled` | works |
@@ -121,7 +126,7 @@ The rows players change most (each is in its own tab too), then the pinned rows 
 | Imposter quality | `imposter_quality` | works |
 | High-detail vehicles | `vehicle_hd_count` | works |
 | Map multisampling | `map_msaa` | works |
-| Variable-rate shading | `vrs_enabled` | works |
+| Variable-rate shading | `vrs_enabled` | does nothing: the renderer leaves the console's shading rate out, and the row says so |
 | Time-of-day quality | `timecycle_quality` | works |
 
 ## DLSS 5
@@ -129,10 +134,14 @@ The rows players change most (each is in its own tab too), then the pinned rows 
 | Row | Setting key | Native program |
 | --- | --- | --- |
 | Enable DLSS 5 | dlss5.ini `enabled` | nat-nr |
+| NR Passes | dlss5.ini `passes` | nat-nr |
+| NR Resolution | `neural_rendering_scale` in settings.ini | nat-nr |
 | NR Preset | dlss5.ini `preset` | nat-nr |
 | NR Style | dlss5.ini `style` | nat-nr |
 | NR Intensity | dlss5.ini `intensity` | nat-nr |
 | NR Local Tone | dlss5.ini `tone` | nat-nr |
+| NR Color Tone | dlss5.ini `color` | nat-nr |
+| NR Keep Lights | dlss5.ini `lights` | nat-nr |
 | NR Local Structure | dlss5.ini `structure` | nat-nr |
 | NR Skin Structure | dlss5.ini `skin` | nat-nr |
 | NR Automatic Mask | dlss5.ini `mask` | nat-nr |
@@ -152,6 +161,7 @@ The rows players change most (each is in its own tab too), then the pinned rows 
 | Lens flare | menu `lens_flare` | works |
 | Depth of field | menu `depth_of_field` | works |
 | Heat haze | menu `heat_haze` | works |
+| Fog and smoke filter | menu `fog_filter` | works (`rows::set`, at once): `DARNER_FOG_FILTER`, `render/smooth/fog.rs`, on by default |
 | Weather | menu `weather` | works |
 
 ### Motion blur
@@ -169,10 +179,12 @@ The rows players change most (each is in its own tab too), then the pinned rows 
 | Row | Setting key | Native program |
 | --- | --- | --- |
 | Light estimate | menu `light_estimate` | works |
+| Steady indirect light | menu `steady_light` | works on NVIDIA's cards under Windows, from the next start; off by default (it costs several ms). Off, and elsewhere, the pack's own temporal resolve runs (`PC_RENDER.md`, "Programs newer than the player's pack") |
 | Gray shadow lift | menu `shadow_lift` | works |
 | Exposure | `exposure` | works |
 | Color temperature | `color_temperature` | works; not in Classic |
 | Gamma | `gamma` | works |
+| Light estimate by probes | menu `probe_light` | works |
 | Neutral probe light | menu `neutral_probe` | works |
 | Reflection estimate | menu `reflection_estimate` | works |
 | Fog cap | menu `fog_cap` | works |
@@ -186,9 +198,10 @@ The rows players change most (each is in its own tab too), then the pinned rows 
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
-| Volumetrics quality | `volumetrics_quality` | works |
-| Water quality | `water_quality` | works |
+| Volumetrics quality | `volumetrics_quality` | does nothing by itself: the engine keeps 4 ("custom") there and goes by the two rows its text names; it spreads a preset only where it makes its first settings |
+| Water quality | `water_quality` | does nothing by itself, for the same reason |
 | Volumetric lighting quality | `volumetrics_lighting_quality` | works |
+| Volumetric ray marching quality | `volumetrics_raymarch_quality` | works; not in Classic |
 | Volumetric full resolution | `volumetrics_raymarch_resolution_unclamped` | works |
 | Water lighting quality | `water_lighting_quality` | works |
 | Water reflection width | `water_reflection_res_x` | works |
@@ -231,11 +244,12 @@ The rows players change most (each is in its own tab too), then the pinned rows 
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
-| Video memory limit | menu `card_budget` | works (`rows::set`, at once): `SUSPECT_NATIVE_CARD_BUDGET_MB`, `render/limit.rs`. Without a value: what Windows gives |
-| Streaming budget | menu `stream_budget` | nat-menu (the native program reads `SUSPECT_NATIVE_STREAM_BUDGET_MB` at its start; the row has to hand it over) |
-| NVIDIA shader heap | NVIDIA driver profile | can be read (`rows::shader_heap`); every start asks the driver for 1 GiB if it is less (`render/driver_profile.rs`). A row that writes it is open |
+| Video memory limit | menu `card_budget` | works (`rows::set`, at once): `DARNER_CARD_BUDGET_MB`, `render/limit.rs`. Without a value: what Windows gives |
+| Streaming budget | menu `stream_budget` | nat-menu (the native program reads `DARNER_STREAM_BUDGET_MB` at its start; the row has to hand it over) |
+| NVIDIA shader heap | NVIDIA driver profile | can be read (`rows::shader_heap`); a start that finds less than 1 GiB has Windows ask for an administrator's yes, once, and begins again (`render/driver_room.rs`); 512, 768, 1024 or 2048 MiB, and a smaller size chosen here is kept (`nv-heap-chosen` in Darner's folder) |
 | REBAR MEMORY | menu `rebar` | nothing to change: the renderer writes into the card's memory directly where it can, and copies what it writes there where it cannot |
-| REVERSE REBAR | menu `rrb` | works (`rows::set`, at once): `SUSPECT_NATIVE_RRB`. Textures of the files the card has no room for lie in the PC's memory |
+| REVERSE REBAR | menu `rrb` | works (`rows::set`, at once): `DARNER_RRB`. Textures of the files the card has no room for lie in the PC's memory |
+| RAM→VRAM texture cache | menu `host_cache` | works (`rows::set`, at once): `auto` (default, a quarter of the PC's memory at the most), `0`/off, or a fixed 256 MiB–16 GiB. Textures evicted from VRAM are kept in GPU-visible system memory and restored by the copy queue |
 | NVAPI CPU-Visible VRAM (CVV) | `nvapi_cvv` | nobody |
 | NVIDIA shader heap | NVIDIA driver profile | nobody |
 | REBAR MEMORY | menu `rebar` | nobody |
@@ -263,15 +277,15 @@ The rows players change most (each is in its own tab too), then the pinned rows 
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
-| RAM trim | menu `ram_trim` | works (`rows::set`, at once): `SUSPECT_NATIVE_RAM_TRIM`, `system/trim.rs` |
-| Free idle pipelines | menu `pipeline_release` | works (`rows::set`, at once): `SUSPECT_NATIVE_PIPELINE_RELEASE`; off: none are taken away |
-| Keep audio in RAM | menu `audio_heap_lock` | works (`rows::set`, at once): `SUSPECT_NATIVE_AUDIO_HEAP_LOCK`, `darner-sound` |
+| RAM trim | menu `ram_trim` | works (`rows::set`, at once): `DARNER_RAM_TRIM`, `system/trim.rs` |
+| Free idle pipelines | menu `pipeline_release` | works (`rows::set`, at once): `DARNER_PIPELINE_RELEASE`; off: none are taken away |
+| Keep audio in RAM | menu `audio_heap_lock` | works (`rows::set`, at once): `DARNER_AUDIO_HEAP_LOCK`, `darner-sound` |
 
 ### The game's own options of unknown effect (tag UNTESTED)
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
-| Texture quality | `texture_quality` | works |
+| Texture quality (no effect) | `texture_quality` | the engine has the value, no reader of it was found |
 | Decoration texture shift | `decoration_texture_shift` | works |
 | Grass detail distance | `grass_lod` | works |
 | Object detail distance | `object_detail_distance` | works |
@@ -305,9 +319,9 @@ The rows players change most (each is in its own tab too), then the pinned rows 
 | Row | Setting key | Native program |
 | --- | --- | --- |
 | Frame generation | `frame_generation` | works: DLSS up to 6x where the card makes so many, FSR 2x |
-| FRAME GEN TYPE | `frame_generator` | works: `dlss` and `fsr`; `xess` makes none, and the row says so |
+| FRAME GEN TYPE | `frame_generator` | works: `dlss`, `fsr` and `xess`. With FSR or XeSS picked and AMD's or Intel's files not there, a row below it fetches them behind the game (`darner get-fsr`, `darner get-xess`) and restarts it, and so does "Save and restart now", until that has failed once |
 | Stay under the screen's rate | `stay_under_screen` | works; not in Classic |
-| Frame generation pacing | menu `fg_backend` | works from the next start on (`begin::rows`): `SUSPECT_NATIVE_FG_BACKEND`, `render/streamline.rs`; with `fsr` always our own |
+| Frame generation pacing | menu `fg_backend` | works from the next start on (`begin::rows`): `DARNER_FG_BACKEND`, `render/streamline.rs`; with `fsr` always our own. Where Windows' GPU scheduling is off, which Streamline needs, this row says so, and the one above if there is no frame generation then |
 | FSR 4 INT8 MODEL | menu `fsr4_int8` | works |
 | Frame gen paused in cutscenes | menu `cutscene_gate` | works |
 | FRAME GEN PAUSED IN MOVIES | menu `movie_gate` | nothing to do: always so |
@@ -322,13 +336,16 @@ The rows players change most (each is in its own tab too), then the pinned rows 
 What the two do in Darner (`crates/darner-gpu/src/mfg.rs`, `slfg.rs`, `apps/darner/src/mods.rs`, `display_rows.rs`). In the native program: `render/mfg.rs` for the RTX 40,
 and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only where `render/streamline.rs` goes on to load Streamline.
 
-* **MFG UNLOCKER** (`SUSPECT_NATIVE_MFG_UNLOCKER=1`). On RTX 50 nothing is changed. On RTX 40 it changes two bytes, in memory only, of NVIDIA's frame generation
+* **MFG UNLOCKER** (`DARNER_MFG_UNLOCKER=1`). On RTX 50 nothing is changed. On RTX 40 it changes two bytes, in memory only, of NVIDIA's frame generation
   library once that is loaded (`nvngx_dlssg*.dll`, or the newer copy the driver fetched, a `.bin`): the check that allows more than one generated frame
   only on newer cards. The files on disk stay. A library with another check is left alone and 2x stays. On RTX 20 and 30 the built-in way
   does nothing: there it needs another maker's `winmm.dll` or `MFGUnlocker.dll` (folder `mfg` or `mfg-unlocker`, or beside the program,
-  `SUSPECT_NATIVE_MFG_UNLOCKER_DLL`), loaded before the device is made, and NVIDIA's Streamline files (`sl.interposer.dll`, `sl.common.dll`, `sl.dlss_g.dll`,
+  `DARNER_MFG_UNLOCKER_DLL`), loaded before the device is made, and NVIDIA's Streamline files (`sl.interposer.dll`, `sl.common.dll`, `sl.dlss_g.dll`,
   `sl.reflex.dll`, `sl.pcl.dll`), since that file refuses frame generation without Streamline.
-* **FORCE 3X ON RTX 40** (`SUSPECT_NATIVE_FORCE_MFG_RTX40=1`). Touches no file of its own: it turns the unlocker on, and where frame generation is at 2x, asks for 3x.
+  With **Frame generation pacing** on Darner's own it is left out in the native program, and such a card then has no DLSS frame generation; both rows say so.
+  On an RTX 40 it is the other way round: Streamline asks the card alone and stays at 2x, so automatic pacing is Darner's own while the unlocker is on, and with
+  Streamline picked by name both rows say that it stays at 2x (not if a mod of the player's changes Streamline too).
+* **FORCE 3X ON RTX 40** (`DARNER_FORCE_MFG_RTX40=1`). Touches no file of its own: it turns the unlocker on, and where frame generation is at 2x, asks for 3x.
 
 ## Display and info
 
@@ -336,10 +353,10 @@ and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only whe
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
-| WHAT LIMITS FPS (F2) | menu `what_limits_fps` | works (`rows::set`, at once): `SUSPECT_NATIVE_WHAT_LIMITS_FPS`, F2, `panels/limits.rs` |
+| WHAT LIMITS FPS (F2) | menu `what_limits_fps` | works (`rows::set`, at once): `DARNER_WHAT_LIMITS_FPS`, F2, `panels/limits.rs` |
 | FPS AT THE TOP (F4) | menu `fps_line` | works |
 | FPS AND STATS POSITION | menu `panel_corner` | works for the F9 panel (`panel_side`, two corners); nat-f3 for F3 |
-| Start-up advice | menu `advisor` | works (`rows::set`, next start): `SUSPECT_NATIVE_ADVISOR=0` for none. Memory below its rated speed, and the driver's small room for shaders |
+| Start-up advice | menu `advisor` | works (`rows::set`, next start): `DARNER_ADVISOR=0` for none. Memory below its rated speed, and the driver's small room for shaders |
 
 ### HUD
 
@@ -360,10 +377,10 @@ and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only whe
 | --- | --- | --- |
 | FULLSCREEN (NO BORDER) | menu `display_mode` | works |
 | HDR (TURN ON WINDOWS HDR) | menu `hdr` | works |
-| HDR PAPER WHITE | menu `hdr_paper_white` | nat-menu (the native program reads `SUSPECT_NATIVE_HDR_PAPER_WHITE` at its start; the row has to hand it over) |
-| HDR PEAK BRIGHTNESS | menu `hdr_max_nits` | nat-menu (the native program reads `SUSPECT_NATIVE_HDR_MAX_NITS` at its start; the row has to hand it over) |
-| Sync interval | `sync_interval` | works |
-| TEARING (NO VSYNC) | menu `tearing` | nat-menu (the native program reads `SUSPECT_NATIVE_NO_TEARING` at its start; the row has to hand it over) |
+| HDR PAPER WHITE | menu `hdr_paper_white` | nat-menu (`DARNER_HDR_PAPER_WHITE` at the start, then at once: `render/hdr.rs` `set_white`); the interface only |
+| HDR PEAK BRIGHTNESS | menu `hdr_max_nits` | nat-menu (the native program reads `DARNER_HDR_MAX_NITS` at its start; the row has to hand it over) |
+| Sync interval | `sync_interval` | works. Not chosen, no present waits for the screen, and the row says 0 |
+| TEARING (NO VSYNC) | menu `tearing` | nat-menu (the native program reads `DARNER_NO_TEARING` at its start; the row has to hand it over) |
 | FRAME PACING | menu `pace` | works |
 
 ### Start
@@ -381,6 +398,8 @@ and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only whe
 | KEEP SCREEN ON | menu `keep_awake` | works |
 | IDLE POWER SAVER | menu `pause_idle` | works: fewer frames, nothing of the card's is touched |
 | RENDER THREAD PRIORITY BOOST | menu `record_side` | works |
+| Fast Simulation (Experimental) | menu `fast_sim` | works from the next start: `DARNER_FAST_SIM` (`panels/f1/base/begin.rs`), `engine/fast_sim`; off by default |
+| One chiplet for the game | menu `cores` | works (`rows::set`, at once): `DARNER_CORES`, `system/cores.rs`; dim on a processor that is not made of two pieces of six cores or more |
 
 ### Achievements
 
@@ -399,6 +418,7 @@ and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only whe
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
+| MUTE IN THE BACKGROUND | menu `quiet_behind` | works (at once): `darner-sound/src/quiet.rs`, by Windows' volume mixer; the outputs that are quiet stand in `quiet-outputs.txt` in Darner's folder until they are heard again, also over a crash |
 | WORLD SPEAKER VOLUME | menu `dsp_gain` | works |
 
 ## Stats panel (F3)
@@ -408,13 +428,13 @@ and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only whe
 | Row | Setting key | Native program |
 | --- | --- | --- |
 | Panel shown | menu `panel_shown` | nat-f3 draws it; the row is nat-menu's |
-| Performance panel at start (F9) | menu `perf_overlay` | nat-menu (the native program reads `SUSPECT_NATIVE_PERF_OVERLAY` at its start; the row has to hand it over) |
+| Performance panel at start (F9) | menu `perf_overlay` | nat-menu (the native program reads `DARNER_PERF_OVERLAY` at its start; the row has to hand it over) |
 | SEE-THROUGH | menu `stats_see` | nat-f3 draws it; the row is nat-menu's |
 | FPS AND FRAME TIME | menu `stats_fps` | nat-f3 draws it; the row is nat-menu's |
 | CONSOLE AND BUILD | menu `stats_game` | nat-f3 draws it; the row is nat-menu's |
 | RESOLUTION, DLSS, RAYS | menu `stats_picture` | nat-f3 draws it; the row is nat-menu's |
 | GPU TIME AND DRAWS | menu `stats_gpu` | nat-f3 draws it; the row is nat-menu's |
-| GPU TEMPERATURE | menu `stats_gpu_temp` | works, NVIDIA cards only (as in Darner) |
+| GPU TEMPERATURE | menu `stats_gpu_temp` | works, NVIDIA cards only (as in Darner). Whether it is shown or not, the log has a line "the processor itself" with its clock and, for NVIDIA cards, a line "the card itself" every half minute: clocks, power, temperature, load, PCIe link and what holds the clock down. A card that works with 4 PCIe lanes or fewer gets a warning there, and F3 the line PCIE LANES |
 | GAME RAM AND VRAM | menu `stats_memory` | nat-f3 draws it; the row is nat-menu's |
 | CPU USE AND FREE RAM | menu `stats_cpu` | nat-f3 draws it; the row is nat-menu's |
 | PC SPECS (CPU, RAM, GPU) | menu `stats_specs` | nat-f3 draws it; the row is nat-menu's |
@@ -436,9 +456,9 @@ and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only whe
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
-| Input mode | menu `controls` | nat-menu (the native program reads `SUSPECT_NATIVE_MNK` at its start; the row has to hand it over) |
+| Input mode | menu `controls` | nat-menu (the native program reads `DARNER_MNK` at its start; the row has to hand it over) |
 | Mouse and keyboard | controls.ini `enabled` | nat-keys |
-| Keyboard and mouse controls | menu `pc_controls` | works, from the next start: TrueKeys (`native/truekeys`) or Darner's own. With TrueKeys the rows of Darner's own controls (key bindings, map, wheel, trigger strength of keys, prompts) are left out of the page, and a search finds them dim; sensitivity, up and down swapped, and the camera in vehicles change `truekeys.ini` |
+| Keyboard and mouse controls | menu `pc_controls` | works, from the next start: TrueKeys (`native/truekeys`), Darner's own, or neither (Another program: `DARNER_PC_CONTROLS=external`). With TrueKeys the rows of Darner's own controls (key bindings, map, wheel, trigger strength of keys, prompts) are left out of the page, and a search finds them dim; sensitivity, up and down swapped, and the camera in vehicles change `truekeys.ini`. A mod in the `mods` folder that brings its own keyboard and mouse has them whatever the row says |
 | Keyboard in the game | menu `game_keyboard` | nat-keys (to be asked) |
 | Mouse capture | menu `mouse_capture` | nat-keys (to be asked) |
 | English keyboard | menu `english_keyboard` | nat-keys (to be asked) |
@@ -464,7 +484,16 @@ and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only whe
 | Row | Setting key | Native program |
 | --- | --- | --- |
 | First-person view | `first_person` | works |
+| First-person button in the game | `first_person_prompt` | to be tested (off: the title registers its prompt for the view as little as it does by itself) |
 | VIEW CHANGE NOTICE | menu `view_notice` | works |
+| SHADER MESSAGE WHILE PLAYING | menu `building_notice` | works (at once; the one before the start stays) |
+| F7 CHANGES THE VIEW | menu `view_key` | works (at once; the controller's buttons and the row above go on) |
+| F1 TO F4 FOR DARNER | menu `mod_keys` | works (at once; F10 opens the menu either way, and in it every key is the menu's) |
+| F10 OPENS THIS MENU | menu `f10_key` | works (at once; with F1 left to mods F10 opens it whatever this says) |
+| First-person FOV on foot | `first_person_fov` | works |
+| First-person FOV in vehicles | `first_person_vehicle_fov` | to be tested |
+| Third-person FOV on foot | `third_person_fov` | to be tested |
+| Third-person FOV in vehicles | `third_person_vehicle_fov` | to be tested |
 | VEHICLE AUTO-CENTER | menu `vehicle_auto_center` | works (bindings.ini) |
 
 ### Vehicle
@@ -472,6 +501,7 @@ and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only whe
 | Row | Setting key | Native program |
 | --- | --- | --- |
 | Keyboard driving | controls.ini | works (bindings.ini) |
+| Gradual gas on keyboard | menu `gas_rise` | works at once (truekeys.ini `gas_rise_ms`, or bindings.ini `GasRiseMs`) |
 | Hold radio wheel while driving | menu `wheel_hold` | nat-keys (to be asked) |
 
 ### Binding options
@@ -485,17 +515,21 @@ and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only whe
 | Row | Setting key | Native program |
 | --- | --- | --- |
 | BUTTON PROMPTS | menu `prompts` | works (bindings.ini, next start) |
-| PlayStation pads | menu `dualsense` | nat-menu (the native program reads `SUSPECT_NATIVE_DUALSENSE` at its start; the row has to hand it over) |
+| PlayStation pads | menu `dualsense` | nat-menu (the native program reads `DARNER_DUALSENSE` at its start; the row has to hand it over) |
 | Controller connection | menu `ds_link` | works at once (`darner-input/src/dualsense.rs`) |
 | Other controllers | menu `generic_pads` | nobody |
 | Map controller buttons | controls.ini | nobody |
 | Stadia controller | menu `hid_pads` | nobody |
+| Steam Controller haptics | menu `sc_haptics` | works at once (`darner-input/src/dualsense.rs`, `darner-grips`) |
+| Gyro aiming (PlayStation) | menu `ds_gyro` | added here (issue 1336), off by default, at once (`darner-input/src/sony_gyro.rs`); not used in the game yet |
+| Gyro aiming (Steam Controller) | menu `sc_gyro` | works at once (`darner-input/src/dualsense.rs`, `sdl/gyro.rs`) |
 
 ### DualSense
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
-| Adaptive triggers | menu `ds_triggers` | works (`SUSPECT_NATIVE_DS_TRIGGERS`, handed over at the start) |
+| Adaptive triggers | menu `ds_triggers` | works (`DARNER_DS_TRIGGERS`, handed over at the start) |
+| Adaptive speed limiter | menu `ds_speed_limiter` | works at once, with adaptive triggers on; off by default (`darner-input/src/engine/ps5_speed_limiter.rs`) |
 | DualSense haptics | menu `ds_haptics` | works at once while the mixer hook is in place, else at the next start |
 | Haptics boost | menu `ds_haptics_boost` | works at once (`darner-input/src/dualsense.rs`) |
 | Trigger strength | menu `ds_trigger_strength` | works at once (`darner-input/src/dualsense.rs`) |
@@ -549,6 +583,7 @@ and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only whe
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
+| Benchmark and settings advisor |  | opens the advisor (T, Settings advisor), which the search does not reach otherwise |
 | Menu background transparency | menu `see` | nat-menu |
 | Interface text size | menu `text` | nat-menu |
 | Menu layout | menu `menu_layout` | nat-menu |
@@ -558,8 +593,8 @@ and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only whe
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
-| Darner folder | `SUSPECT_NATIVE_HOME` | nat-menu (the native program reads `SUSPECT_NATIVE_DATA_DIR` at its start; the row has to hand it over) |
-| Shader cache folder | `SUSPECT_NATIVE_CACHE_DIR` | nat-menu (the native program reads `SUSPECT_NATIVE_CACHE_DIR` at its start; the row has to hand it over) |
+| Darner folder | `DARNER_HOME` | nat-menu (the native program reads `DARNER_DATA_DIR` at its start; the row has to hand it over) |
+| Shader cache folder | `DARNER_CACHE_DIR` | nat-menu (the native program reads `DARNER_CACHE_DIR` at its start; the row has to hand it over) |
 
 ### Shaders
 
@@ -573,7 +608,7 @@ and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only whe
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
-| Console add-ons owned | menu `dlc_owned` | nat-menu (the native program reads `SUSPECT_NATIVE_OWNED` at its start; the row has to hand it over) |
+| Find DLC | menu `dlc_owned` | nat-menu (the native program reads `DARNER_OWNED` at its start; the row has to hand it over) |
 
 ### Renderer
 
@@ -590,20 +625,20 @@ and for the RTX 20 and 30 `mods.rs`, which loads the other maker's file only whe
 | Thin lists | menu `thin` | always so, nothing to change: there is only the list the engine records |
 | Join parts | menu `join_parts` | nothing to change: lists are not cut into parts |
 | ASYNC SUBMIT (FRAME GEN WITHOUT THIN) | menu `async_submit` | always so, nothing to change: the engine's own thread hands the lists over |
-| Recording threads | menu `recording_threads` | nat-menu (the native program reads `SUSPECT_NATIVE_SUBRENDER_WORKERS` at its start; the row has to hand it over) |
+| Recording threads | menu `recording_threads` | works from the next start: handed over as `DARNER_SUBRENDER_WORKERS` (`panels/f1/base/begin.rs`); Auto is half of the processor's threads, 6 to 8 |
 | Narrow bake waits | menu `bake_flush_narrow` | always so, nothing to change: such work waits for its own textures only |
 
 ### Fixes of the game's code
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
-| Rain fog fix | menu `rain_range` | nat-menu (the native program reads `SUSPECT_NATIVE_RAIN_FIX` at its start; the row has to hand it over) |
-| Record set guard | menu `record_guard` | nat-menu (the native program reads `SUSPECT_NATIVE_RECORD_GUARD` at its start; the row has to hand it over) |
-| Step over game checks | menu `skip_title_asserts` | works (`rows::set`, at once): `SUSPECT_NATIVE_SKIP_TITLE_ASSERTS`, `darner-loader/src/crash.rs` |
+| Rain fog fix | menu `rain_range` | nat-menu (the native program reads `DARNER_RAIN_FIX` at its start; the row has to hand it over) |
+| Record set guard | menu `record_guard` | nat-menu (the native program reads `DARNER_RECORD_GUARD` at its start; the row has to hand it over) |
+| Step over game checks | menu `skip_title_asserts` | works (`rows::set`, at once): `DARNER_SKIP_TITLE_ASSERTS`, `darner-loader/src/crash.rs` |
 
 ## Trainer
 
-Cards, one a section; Enter opens its page. Each option can have a hotkey (keys or pad). 111 options in all; the engine part is missing in the native program as a whole (`trainer.rs`, `trainer/`, `scripthook.rs`).
+Cards, one a section; Enter opens its page. Each option can have a hotkey (keys or pad); what it did, or whether the switch is on now, is seen over the picture for a moment. 111 options in all; the engine part is missing in the native program as a whole (`trainer.rs`, `trainer/`, `scripthook.rs`).
 
 | Row | Setting key | Native program |
 | --- | --- | --- |
@@ -650,7 +685,9 @@ Needs `darner-coop`, `darner-mp` in the native program. Settings: `online\menyoo
 | Save data: import a save (list), export the save | data folder | works (`src/player/`) |
 | Shaders: preload and restart | `look.preload` | works: looks for what is missing at the next start |
 | Shaders: clear and restart | `look.clear_shaders` | works: compiled pipelines only |
-| Zip logs for a bug report | `darner zip-logs` | works; on the bar, and a row under Folders in both views |
+| Zip logs for a bug report | `darner zip-logs` | works; on the bar, in the simple view's footer ("Zip logs"), and a row under Folders in both views |
+| Photos from the phone | F1 only | added here (issue 1274): the JPEGs out of the game's own files into `phone` beside the screenshots (`src/player/photos.rs`); not used in the game yet |
+| Bug bundle for a picture defect | Ctrl+F12 | added here; a row under Folders in both views, which was used in the game, the keys not yet (`src/bug_bundle.rs`) |
 | Close |  | nat-menu |
 | Save changes |  | nat-menu |
 | Save and restart, save and close the game |  | works |

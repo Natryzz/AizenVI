@@ -87,7 +87,7 @@ impl WidePath {
 ///
 /// With none of them holding the files, the first candidate (the old answer). Found once, kept.
 pub fn exe_dir() -> Vec<u16> {
-    if let Some(d) = crate::suspect::folder() {
+    if let Some(d) = crate::darner::folder() {
         return d;
     }
     let mut cached = EXE_DIR.lock();

@@ -305,7 +305,7 @@ pub fn system_paused(base: usize) -> bool {
 }
 
 /// A screen of the game's own is up (the saved games, for one), and the dialogs' manager, with how many are open at its 0x14: the same places as in
-/// `suspect-input`'s `mouselook`.
+/// `darner-input`'s `mouselook`.
 const FULL_SCREEN: usize = 0x0984_8C01;
 const DIALOGS: usize = 0x09E2_4DF8;
 

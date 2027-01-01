@@ -147,6 +147,7 @@
 // - the vertex order: that the copy's vertex s is the console's slot s (order byte 9), as in
 //   6d7fe7745ab9c6d8, so the normal's sign and the facing test match the console's.
 
+#include "thirds.hlsli"
 #include "view_heap_layout.hlsli"
 
 static uint _591;
@@ -159,7 +160,7 @@ ByteAddressBuffer view_shifts : register(t253, space1);
 RaytracingAccelerationStructure scene0 : register(t248, space1);
 // The host top level of structure view 1 (table at root parameter 1, +0xE0: site 3).
 RaytracingAccelerationStructure scene1 : register(t249, space1);
-// The layer's copies of its bottom levels' triangle positions (crates/suspect-gpu/src/rt.rs, Range):
+// The layer's copies of its bottom levels' triangle positions (crates/darner-gpu/src/rt.rs, Range):
 // a copy is dword 0 the geometries G, dwords 1..G each geometry's first triangle, dword G + 1 the
 // triangles, then from byte 4 (G + 2) 36 bytes a triangle: its vertices' float3 in index order,
 // in the bottom level's space. Read only.
@@ -194,7 +195,7 @@ void rt_count(uint i, bool lanes)
     if (WaveIsFirstLane() && n != 0u)
     {
         uint was;
-#ifndef SUSPECT_NATIVE_NO_RAYS_HLSLI
+#ifndef DARNER_NO_RAYS_HLSLI
         rt_counts.InterlockedAdd(RT_COUNTS_AT + 4u * i, n, was);
 #endif
     }
@@ -8249,7 +8250,7 @@ void comp_main()
                             }
                             float _15279 = mad(asfloat(_15271), float(_241), float(_240));
                             precise float _15280 = 3.0f * _15279;
-                            uint _15284 = uint((_15279 == 0.0f) ? 0.0f : _15280);
+                            uint _15284 = whole_thirds((_15279 == 0.0f) ? 0.0f : _15280);
                             bool _15285 = 0u == _15193;
                             uint _15414;
                             uint _15415;

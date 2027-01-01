@@ -13,6 +13,13 @@ Tested on v2026.12.14.08 with an NVIDIA RTX 5080 (driver 620.85), Arch Linux, Pr
    ```
    The game's driver shader cache is about 1.7 GB, over the driver's default limit (about 1 GB). Without this the
    driver can drop it and every start compiles again. 4294967295 is the largest value the driver reads.
+   That limit counts for everything in the folder, and all your games share one. If every start still compiles again, look
+   how large the folder is (`du -sh ~/.cache/nvidia`): near 4.3 GB, give Darner one of its own. Make it first
+   (`mkdir -p ~/.cache/darner-nvidia`), then, with your own name:
+   ```
+   __GL_SHADER_DISK_CACHE_PATH=/home/<name>/.cache/darner-nvidia __GL_SHADER_DISK_CACHE_SIZE=4294967295 %command%
+   ```
+   The first start with it compiles once more. (One player's starts went from minutes of compiling to under 3 seconds that way.)
 5. **Compatibility** (Properties > Compatibility): tick "Force the use of a specific Steam Play compatibility tool"
    and pick **Proton Experimental**.
 6. **Play.** The first start preloads every shader in its window (about 20 minutes on a fast CPU). Let it finish.
@@ -34,7 +41,7 @@ Tested on v2026.12.14.08 with an NVIDIA RTX 5080 (driver 620.85), Arch Linux, Pr
 `darner zip-logs` cannot be started from a Steam shortcut (Steam drops arguments after `%command%`). By default,
 the play logs are plain files in the prefix:
 `~/.local/share/Steam/steamapps/compatdata/<id>/pfx/drive_c/users/steamuser/AppData/Local/darner/logs/`.
-If you moved the Darner folder in F1 or set `SUSPECT_NATIVE_HOME`, open the `logs` folder there. If Darner could not
+If you moved the Darner folder in F1 or set `DARNER_HOME`, open the `logs` folder there. If Darner could not
 write to its home, also check the `logs` folder beside `darner.exe`.
 Attach the newest `darner-play-*.log` (the run that showed the problem), zipped if it is large. Paths in it show
 your Linux home folder (`Z:\home\<name>\...`); replace your name if you like.

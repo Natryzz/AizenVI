@@ -68,6 +68,175 @@ dependencies = [
 ]
 
 [[package]]
+name = "darner-coop"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "darner-mp",
+ "darner-mp-relay",
+ "tracing",
+ "windows",
+ "windows-sys",
+]
+
+[[package]]
+name = "darner-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "thiserror",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "darner-deflate"
+version = "0.1.0"
+dependencies = [
+ "cc",
+]
+
+[[package]]
+name = "darner-formats"
+version = "0.1.0"
+dependencies = [
+ "fast-bcpack",
+]
+
+[[package]]
+name = "darner-game"
+version = "0.1.0"
+dependencies = [
+ "darner-core",
+ "darner-formats",
+ "darner-loader",
+ "memchr",
+ "thiserror",
+ "tracing",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "darner-grips"
+version = "0.1.0"
+dependencies = [
+ "tracing",
+ "windows-sys",
+]
+
+[[package]]
+name = "darner-input"
+version = "0.1.0"
+dependencies = [
+ "darner-core",
+ "darner-game",
+ "darner-grips",
+ "darner-loader",
+ "darner-pe",
+ "opus-pure",
+ "tracing",
+ "truekeys-controls",
+ "truekeys-runtime",
+ "windows",
+ "windows-sys",
+]
+
+[[package]]
+name = "darner-loader"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "darner-core",
+ "darner-pe",
+ "darner-tracy",
+ "iced-x86",
+ "thiserror",
+ "tracing",
+ "windows-sys",
+]
+
+[[package]]
+name = "darner-mp"
+version = "0.1.0"
+
+[[package]]
+name = "darner-mp-relay"
+version = "0.1.0"
+dependencies = [
+ "darner-mp",
+]
+
+[[package]]
+name = "darner-native"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "darner-pc",
+ "mimalloc",
+]
+
+[[package]]
+name = "darner-opus"
+version = "0.1.0"
+dependencies = [
+ "cc",
+]
+
+[[package]]
+name = "darner-pc"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "darner-coop",
+ "darner-core",
+ "darner-deflate",
+ "darner-formats",
+ "darner-game",
+ "darner-input",
+ "darner-loader",
+ "darner-mp",
+ "darner-pe",
+ "darner-sound",
+ "memchr",
+ "tracing",
+ "windows",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "darner-pe"
+version = "0.1.0"
+dependencies = [
+ "object",
+ "thiserror",
+]
+
+[[package]]
+name = "darner-sound"
+version = "0.1.0"
+dependencies = [
+ "darner-formats",
+ "darner-loader",
+ "darner-opus",
+ "darner-pe",
+ "tracing",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
+name = "darner-tracy"
+version = "0.1.0"
+dependencies = [
+ "tracy-client",
+ "tracy-client-sys",
+ "windows-sys",
+]
+
+[[package]]
 name = "fast-bcpack"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -270,166 +439,6 @@ name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
-
-[[package]]
-name = "suspect-coop"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "suspect-mp",
- "suspect-mp-relay",
- "tracing",
- "windows",
- "windows-sys",
-]
-
-[[package]]
-name = "suspect-core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "thiserror",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "suspect-deflate"
-version = "0.1.0"
-dependencies = [
- "cc",
-]
-
-[[package]]
-name = "suspect-formats"
-version = "0.1.0"
-dependencies = [
- "fast-bcpack",
-]
-
-[[package]]
-name = "suspect-game"
-version = "0.1.0"
-dependencies = [
- "memchr",
- "suspect-core",
- "suspect-formats",
- "suspect-loader",
- "thiserror",
- "tracing",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "suspect-input"
-version = "0.1.0"
-dependencies = [
- "opus-pure",
- "suspect-core",
- "suspect-game",
- "suspect-loader",
- "suspect-pe",
- "tracing",
- "truekeys-controls",
- "truekeys-runtime",
- "windows",
- "windows-sys",
-]
-
-[[package]]
-name = "suspect-loader"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "iced-x86",
- "suspect-core",
- "suspect-pe",
- "suspect-tracy",
- "thiserror",
- "tracing",
- "windows-sys",
-]
-
-[[package]]
-name = "suspect-mp"
-version = "0.1.0"
-
-[[package]]
-name = "suspect-mp-relay"
-version = "0.1.0"
-dependencies = [
- "suspect-mp",
-]
-
-[[package]]
-name = "suspect-native-maker"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "mimalloc",
- "suspect-pc",
-]
-
-[[package]]
-name = "suspect-opus"
-version = "0.1.0"
-dependencies = [
- "cc",
-]
-
-[[package]]
-name = "suspect-pc"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "memchr",
- "suspect-coop",
- "suspect-core",
- "suspect-deflate",
- "suspect-formats",
- "suspect-game",
- "suspect-input",
- "suspect-loader",
- "suspect-mp",
- "suspect-pe",
- "suspect-sound",
- "tracing",
- "windows",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "suspect-pe"
-version = "0.1.0"
-dependencies = [
- "object",
- "thiserror",
-]
-
-[[package]]
-name = "suspect-sound"
-version = "0.1.0"
-dependencies = [
- "suspect-formats",
- "suspect-loader",
- "suspect-opus",
- "suspect-pe",
- "tracing",
- "windows",
- "windows-core",
-]
-
-[[package]]
-name = "suspect-tracy"
-version = "0.1.0"
-dependencies = [
- "tracy-client",
- "tracy-client-sys",
- "windows-sys",
-]
 
 [[package]]
 name = "syn"

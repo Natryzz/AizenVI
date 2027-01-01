@@ -160,7 +160,7 @@ pub fn raw_thread_status() -> (u8, i32) {
 
 unsafe extern "system" fn raw_wndproc(hwnd: host::os::Hwnd, msg: u32, wparam: usize, lparam: isize) -> isize {
     if msg == WM_INPUT {
-        if RAW_FOCUSED.load(Ordering::Relaxed) && !host::suspect::held_out() {
+        if RAW_FOCUSED.load(Ordering::Relaxed) && !host::darner::held_out() {
             on_raw_input(lparam);
             RAW_THREAD_EVENTS.fetch_add(1, Ordering::Relaxed);
         }
@@ -249,7 +249,7 @@ pub fn start_raw_input_thread() {
 /// dedicated thread (fallback, or if a host re-registered raw mouse input on the game window).
 /// Processes the event immediately and asks the dedicated thread to reclaim raw input (rate-limited).
 pub fn on_main_window_raw_input(lparam: isize) {
-    if host::suspect::held_out() {
+    if host::darner::held_out() {
         return;
     }
     on_raw_input(lparam);
@@ -342,7 +342,7 @@ pub fn on_raw_input(lparam: isize) {
 pub fn add_counts(dx: i32, dy: i32) {
     RAW_DELTA.add(dx, dy);
     if NATIVE_ON.load(Ordering::Relaxed) {
-        if let Some(told) = host::suspect::camera() {
+        if let Some(told) = host::darner::camera() {
             (told.counts)(dx, dy);
         }
     }
@@ -561,7 +561,7 @@ unsafe extern "system" fn look_pull(block: usize, flag: usize) -> u64 {
         }
     }
     let engine_ms = core::ptr::read_volatile((base + ENGINE_TIME_MS) as *const u32);
-    let told = host::suspect::camera();
+    let told = host::darner::camera();
     if let Some(told) = told {
         (told.looked)(block, engine_ms);
     }

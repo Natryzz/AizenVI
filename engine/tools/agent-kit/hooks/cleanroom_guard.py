@@ -8,7 +8,7 @@
 # Paths are relative to the worktree root (`never` also takes absolute ones), with / or \, * and ** wildcards, any case.
 #
 # A session is in the clean room when its cwd or a target path is inside such a worktree, and from then on for the rest
-# of the session (remembered per session_id in %TEMP%\suspect-cleanroom), as long as the .cleanroom file exists.
+# of the session (remembered per session_id in %TEMP%\darner-cleanroom), as long as the .cleanroom file exists.
 # Refusals exit 2 with the reason on stderr. No .cleanroom: exit 0 at once. A .cleanroom that can't be parsed refuses.
 # Input that isn't JSON: exit 0 (no call to judge). A bug in the guard refuses only where a clean room is in play.
 # A command holding the word cleanroom-canary is always refused in a room: a session runs it once to see the guard is on.
@@ -108,7 +108,7 @@ def tmpdir():   # Node's os.tmpdir()
     return p[:-1] if len(p) > 1 and p.endswith('/') else p
 
 
-STICKY = os.path.join(tmpdir(), 'suspect-cleanroom')
+STICKY = os.path.join(tmpdir(), 'darner-cleanroom')
 ESC = js_re(r'[.*+?^${}()|[\]\\]')
 
 
@@ -425,7 +425,7 @@ def git_calls(c):
 
 
 # $env:NAME, ${env:NAME} and %NAME% as the shell would expand them, so a search root like
-# (Join-Path $env:LOCALAPPDATA 'suspect\cache') is seen as that folder, not as the cwd. Unknown names stay as written.
+# (Join-Path $env:LOCALAPPDATA 'darner\cache') is seen as that folder, not as the cwd. Unknown names stay as written.
 def env_value(name):
     for k in os.environ:
         if k.lower() == name.lower():

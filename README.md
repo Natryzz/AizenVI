@@ -1,6 +1,6 @@
 # AizenVI — GTA VI launcher for Windows x64
 
-AizenVI is an independent, open-source launcher for Grand Theft Auto VI (GTA VI) on Windows. Choose a graphics preset, prepare shaders and pipelines, and import compatible saves. After setup, open the dashboard or launch straight into the game.
+AizenVI is an independent, open-source launcher for Grand Theft Auto VI (GTA VI) on Windows. It runs the game with [Darner](https://git.gtahub.st/TrustNo1/Darner) v2026.12.28.01, unmodified and built into the one EXE you download. Choose a graphics preset, prepare shaders and pipelines, and import compatible saves. After setup, open the dashboard or launch straight into the game.
 
 **[Download AizenVI for Windows](https://github.com/Natryzz/AizenVI/releases/latest)** · **[Join Discord](https://discord.gg/XrKPNMmcdT)** · [Project website](https://natryzz.github.io/AizenVI/) · [Compare presets](#presets)
 
@@ -10,7 +10,7 @@ AizenVI is an independent, open-source launcher for Grand Theft Auto VI (GTA VI)
 
 - Choose between Series S and Series X profiles, each with Performance, Balanced and Quality presets.
 - See your real FPS, memory use and what slowed the game down after each session.
-- Search graphics settings in the dashboard or open the in-game menu with **F10**.
+- Search graphics settings in the dashboard or open the in-game menu with **F1** or **F10**.
 - Reuse compatible shader and pipeline caches across launcher updates.
 - Import a supported save profile with a backup of the current one.
 
@@ -37,11 +37,11 @@ Choose **Dashboard** under **Startup** to see the launcher before each game, or 
 | --- | --- |
 | Hold **Ctrl** when opening AizenVI | Open the dashboard once |
 | Hold **Shift** when opening AizenVI | Run setup again |
-| **F10** in game | Open **Display and info → Start → Show launcher on startup** to change the next launch |
-| **F9** in game | Cycle through FPS only, compact, full and off |
-| **F4** in game | Toggle the standalone FPS line |
+| **F1** or **F10** in game | Open Darner's menu |
+| **F9** in game | Cycle through the performance overlay |
+| **F4** in game | Show or hide the FPS line |
 
-Upgrading from 1.0.0? Open the new EXE once and keep the old installation in place until migration finishes. The first run copies caches to the shared directory. Allow space for a second copy. Driver or hardware changes and a different program path can trigger pipeline preparation.
+Upgrading from 1.0.4 or earlier? Your settings and saves stay. The engine is a different one, so shaders are prepared once more at the first start.
 
 ## Presets
 
@@ -56,7 +56,7 @@ Upgrading from 1.0.0? Open the new EXE once and keep the old installation in pla
 
 A preset changes only these settings. It leaves your upscaler, frame generation, resolution, language and everything else alone.
 
-Render scale depends on an active upscaler. GPU-specific features such as XeSS frame generation require separate compatible runtimes and drivers. The package does not bundle XeSS, DLSS or Streamline. The engine may offer optional runtime downloads. The upstream fixed-save benchmark is disabled. New scenes can still trigger compilation, especially before a pipeline list exists.
+Render scale depends on an active upscaler. GPU-specific features such as XeSS frame generation require separate compatible runtimes and drivers. The package does not bundle XeSS, DLSS or Streamline. The engine may offer optional runtime downloads. New scenes can still trigger compilation, especially before a pipeline list exists.
 
 ## Moving from another launcher
 
@@ -76,6 +76,6 @@ Settings and saves live under `%APPDATA%\app.aizeniv.build\data\7952987A`. Back 
 
 ## Source and credits
 
-See [BUILD.md](BUILD.md) for the launcher and corresponding engine source. AizenVI is an independent community project built on Suspect Native and Darner. The engine's GPL license, credits and third-party notices are included in the matching source archive and installed runtime. Microsoft Direct3D and SDL are provided under their own terms. No affiliation with the game developer, publisher or console manufacturers is implied.
+The engine is Darner, by its contributors, under the GPL, version 3 or later. Its authors did not make AizenVI and do not answer for it. The [engine](engine) folder holds the source of the exact version in the EXE, with its [credits](engine/CREDITS.md) and [notices](engine/NOTICE.md). See [BUILD.md](BUILD.md) for building the launcher. Microsoft Direct3D and SDL are provided under their own terms. No affiliation with the game developer, publisher or console manufacturers is implied.
 
 Dashboard styles and section definitions adapted from VODKA 0.9.2 under GPLv3. See [dashboard license](launcher/dashboard/LICENSE) and [Archivo font license](launcher/dashboard/fonts/OFL.txt).

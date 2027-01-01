@@ -42,6 +42,7 @@ mod weapons;
 mod srclookup;
 mod worldmap;
 mod fishing;
+pub mod gas;
 #[cfg_attr(test, allow(dead_code))]
 mod pool;
 #[cfg_attr(test, allow(dead_code))]
@@ -99,11 +100,11 @@ pub use game::*;
 
 /// Whom to tell what turns the camera.
 #[cfg(not(test))]
-pub use host::suspect as suspect_camera;
+pub use host::darner as darner_camera;
 
 /// What Darner's own function for the pads calls in the place of the game's writers.
 #[cfg(not(test))]
-pub mod suspect_pad {
+pub mod darner_pad {
     use crate::hooks;
 
     /// TrueKeys has begun, and takes what the pads read.
@@ -115,6 +116,21 @@ pub mod suspect_pad {
     /// that would have it look.)
     pub fn panel_changed(window: host::os::Hwnd) {
         let _ = host::os::post_message_w(window, crate::confine::WM_APP_SYNC_CURSOR, 0, 0);
+    }
+
+    /// Where the game's interface lies in its window: left, top, width and height, of 1. The pointer is at places of it.
+    pub fn interface_at(place: [f32; 4]) {
+        host::os::interface_at(place);
+    }
+
+    /// A click confirms in the game's menus just now: the pointer is over something that takes it, and it is not one that is dragged.
+    pub fn click_confirms() -> bool {
+        crate::menu::click_allowed() && !crate::menu::on_control()
+    }
+
+    /// The virtual key of a name in the file (a button of the mouse too), if it is one.
+    pub fn key(name: &str) -> Option<u8> {
+        crate::config::key_code(name).and_then(|code| u8::try_from(code).ok())
     }
 
     /// The map is open and drawn.
@@ -137,6 +153,16 @@ pub mod suspect_pad {
     /// key or the mouse is. (While the keys are, no action is on a controller's button, and the press would do nothing.)
     pub fn pressed_for_the_player() {
         hooks::host_presses();
+    }
+
+    /// A Nintendo Switch Pro Controller or paired Joy-Con is connected (from Darner's SDL reader).
+    pub fn set_nintendo_pad(on: bool) {
+        crate::runtime::set_pad_is_nintendo(on);
+    }
+
+    /// Force a controller prompt style from Darner's `DARNER_PROMPTS` (0 auto, 1 Xbox, 2 PlayStation, 3 Nintendo).
+    pub fn set_forced_prompts(style: u8) {
+        crate::runtime::set_forced_prompts(style);
     }
 
     /// The buttons (by the game's numbers), then both triggers.
@@ -249,13 +275,13 @@ mod game {
         fn line(&mut self, s: &str) {
             if self.mode != LogMode::Waiting && self.told < TOLD_MOST && TOLD.iter().any(|what| s.starts_with(what)) {
                 self.told += 1;
-                host::suspect::says(s);
+                host::darner::says(s);
             }
             if self.mode == LogMode::Off || (self.mode == LogMode::Waiting && self.buf.len() > LOG_WAIT_MAX) {
                 return;
             }
             if self.mode == LogMode::Waiting || s.starts_with("CONFIG") {
-                host::suspect::says(s);
+                host::darner::says(s);
             }
             let t = sys::now_ms().saturating_sub(self.t0);
             let _ = write!(self.buf, "{:>8}.{:03} {}\n", t / 1000, t % 1000, s);
@@ -535,6 +561,8 @@ mod game {
         /// The trigger pressure meter (`*level` values, config::LEVEL, and `pressure_actions`): 1 to
         /// begin with; set with the pressure key + the mouse's up / down, kept where it is set.
         throttle: f32,
+        /// How far the gas key has come (`[mouse] gas_rise_ms`).
+        gas: crate::gas::Gas,
         /// The meter is open (on screen, has the mouse): the pressure key held, or tapped.
         pressure_held: bool,
         /// There is a player character (none while the game loads).
@@ -798,7 +826,7 @@ mod game {
         if msg == WM_SYSCOMMAND && wparam & 0xFFF0 == SC_KEYMENU && PRESSURE_ALT.load(Ordering::Relaxed) {
             return 0;
         }
-        if msg == host::os::WM_MOUSEWHEEL && !host::suspect::held_out() {
+        if msg == host::os::WM_MOUSEWHEEL && !host::darner::held_out() {
             add_wheel(i32::from(((wparam >> 16) as u16) as i16));
         }
         let r = host::os::call_window_proc(OLD_WNDPROC.load(Ordering::Acquire), hwnd, msg, wparam, lparam);
@@ -1153,10 +1181,13 @@ mod game {
     ];
 
     /// The door / safe keypad's buttons: hidden mappings on one D-pad direction each, made when a
-    /// keypad opens (binding ids as above). They go to W / S / A / D instead of the arrows: the
-    /// player can't walk while a keypad is open, and Space presses the digit. Its left (0x2014A)
-    /// would otherwise go with the other D-pad-left-only mappings to the radio menu's key (F15).
-    const KEYPAD_BY_BINDING: [(u32, u16); 4] = [(0x201F6, 0x57), (0x2010E, 0x53), (0x2014A, 0x41), (0x20269, 0x44)];
+    /// keypad opens (binding ids as above). They go to the walk keys (`Config::walk_keys`, as the
+    /// stick prompts do: W / S / A / D, or Z / S / Q / D where the player walks with those) instead
+    /// of the arrows: the player can't walk while a keypad is open, and Space presses the digit.
+    /// Its left (0x2014A) would otherwise go with the other D-pad-left-only mappings to the radio
+    /// menu's key (F15).
+    /// Each entry: binding id, walk direction (up, down, left, right), key when none is bound.
+    const KEYPAD_BY_BINDING: [(u32, usize, u16); 4] = [(0x201F6, 0, 0x57), (0x2010E, 1, 0x53), (0x2014A, 2, 0x41), (0x20269, 3, 0x44)];
 
     /// Slow jobs, a few times a second: bindings file, field of view, log.
     /// The slow work (settings reload, caught mappings, scans, reports), a few times a second.
@@ -1221,7 +1252,10 @@ mod game {
                         // action it belongs with (when that action has one), before the
                         // by-source rules below.
                         let by_binding = HIDDEN_BY_BINDING.iter().find(|&&(b, _)| b == binding).and_then(|&(_, a)| key_of(a));
-                        let keypad = KEYPAD_BY_BINDING.iter().find(|&&(b, _)| b == binding).map(|&(_, vk)| vk);
+                        let keypad = KEYPAD_BY_BINDING
+                            .iter()
+                            .find(|&&(b, ..)| b == binding)
+                            .map(|&(_, way, vk)| k.cfg.walk_keys()[way].unwrap_or(vk));
                         let (tag, key) = if by_binding.is_some() {
                             ("DPADMAP", by_binding)
                         } else if keypad.is_some() {
@@ -2017,11 +2051,20 @@ mod game {
             k.log.line("DEVICE host_pad = auto needs the pad hooks, the input update hook and the supported build's listener registry, which are not all there: the host's pad is ignored");
         }
         let switched = if auto && auto_ok {
-            k.device.step(now, keys_down, moved, pad_seen && focus.is_some() || host_presses)
+            let pad = crate::device::pad_counts(pad_seen, focus.is_some(), host::darner::pads_behind_windows());
+            k.device.step(now, keys_down, moved, pad || host_presses)
         } else {
             k.device.reset()
         };
         let pad_mode = k.device.pad;
+        if auto && auto_ok && k.device.kept_out(now, pad_seen) {
+            let key = held.iter().map(|&c| usize::from(c)).chain(table.0.iter().enumerate().filter(|(_, d)| **d & KEY_DOWN != 0).map(|(c, _)| c)).find(|&c| !spare(c));
+            k.log.line(&match key {
+                _ if focus.is_none() => alloc::format!("DEVICE a controller gives input and is not let in: another window is in front"),
+                Some(c) => alloc::format!("DEVICE a controller gives input and is not let in: the key {c:#x} is held down"),
+                None => alloc::format!("DEVICE a controller gives input and is not let in: the mouse moves ({moved} in this step), or keys are pressed together with it"),
+            });
+        }
         if switched {
             k.log.line(if pad_mode {
                 "DEVICE controller in use: the host's pad goes through, the native keys' actions are on their controller buttons"
@@ -2036,8 +2079,10 @@ mod game {
             if pad_mode {
                 k.log.line(if runtime::pad_is_playstation() {
                     "DEVICE a PlayStation controller is connected: prompts show its buttons"
+                } else if runtime::pad_is_nintendo() {
+                    "DEVICE a Nintendo controller is connected: prompts show its labels"
                 } else {
-                    "DEVICE no PlayStation controller found: prompts keep the game's Xbox buttons"
+                    "DEVICE no PlayStation or Nintendo controller found: prompts keep the game's Xbox buttons"
                 });
             }
             // The slow work changes the lists: now, in this frame.
@@ -2489,11 +2534,12 @@ mod game {
         // [melee]: on foot while no firearm is in hand (unarmed, a melee weapon, a throwable), behind
         // every other layer. Its left button adds the punches to the native one (which keeps
         // pressing); with a gun out the native left button only shoots. Not while the wheel or the
-        // phone has the mouse.
-        let melee = state == "foot" && !gun && !wheel_key && !phone_here && k.cfg.has_section("melee");
+        // phone has the mouse, nor while something to throw is aimed: the punch would come first.
+        let throws = aim && k.hand_raw.flatten().is_some_and(|g| k.slots.thrown(g));
+        let melee = state == "foot" && !gun && !throws && !wheel_key && !phone_here && k.cfg.has_section("melee");
         if melee != k.melee {
             k.melee = melee;
-            k.log.line(if melee { "MELEE no firearm in hand: [melee] in front (left click punches / swings)" } else { "MELEE firearm in hand: left click only shoots" });
+            k.log.line(if melee { "MELEE no firearm in hand: [melee] in front (left click punches / swings)" } else if throws { "MELEE something to throw is aimed: left click only throws" } else { "MELEE firearm in hand: left click only shoots" });
         }
         if melee {
             layers.insert(0, String::from("melee"));
@@ -2585,7 +2631,10 @@ mod game {
             }
         };
         // `*level` values: the throttle level (config::LEVEL).
-        let throttle = k.throttle;
+        // (A key held for one makes it rise, if the player wants that.)
+        let gas = held.iter().any(|&code| k.cfg.lookup(&chain, code).is_some_and(|targets| targets.iter().any(|t| t.drives_level())));
+        let risen = k.gas.step(now, gas, k.cfg.mouse.gas_rise_ms);
+        let throttle = k.throttle * if gas { risen } else { 1.0 };
         let level = |v: f32| if v == config::LEVEL { throttle } else { v };
         let mut level_step = 0.0f32;
         let mut new_presses: Vec<(u16, Vec<Target>)> = Vec::new();
@@ -2953,6 +3002,7 @@ mod game {
         }
         let pressure_key = pressure_live
             && k.cfg.pressure_key.is_some_and(|p| held.contains(&p) || (focus.is_some() && crate::confine::key_down(p)));
+        let pressure_key = k.pressure_toggle.fresh(pressure_key, pressure_live);
         let (pressure_dx, pressure_dy) = if pressure_live && (pressure_key || k.pressure_toggle.latched) {
             camera::NATIVE_ON.store(false, Ordering::Release);
             camera::take()
@@ -3273,9 +3323,6 @@ mod game {
                 None => unbound.push(id),
             }
         }
-        // Write-side test: also write these actions into the game's real row 0 (value, sources,
-        // a history entry on change, the "has value" flag), and check next tick whether the game
-        // kept what was written.
         // NATIVE: actions pressed through the game's own per-action input entry
         // (0x1441CBF80, the function the input update calls per action): a packet with the
         // action's index (+0x18), scheme (+0x1A) and one (source, value) pair (+0x2C count, +0x30
@@ -3315,10 +3362,7 @@ mod game {
                     }
                     // Source in row form: the live binding entry's source << 8 | 1 (RB 0x300b ->
                     // 0x00300b01, as a real press writes it).
-                    let m = ((action + 0x10) as *const usize).read_unaligned();
-                    let list = if m > 0x10000 { ((m + 0x10) as *const usize).read_unaligned() } else { 0 };
-                    let entry = if list > 0x10000 { ((list + 8) as *const usize).read_unaligned() } else { 0 };
-                    let src = if entry > 0x10000 { ((entry as *const u32).read_unaligned() << 8) | 1 } else { 0x00F0_00FF };
+                    let src = hooks::binding_source(action).unwrap_or(0x00F0_00FF);
                     #[repr(C, align(16))]
                     struct Packet([u8; 0x60]);
                     let mut pk = Packet([0; 0x60]);
@@ -3336,6 +3380,9 @@ mod game {
                 }
             }
         }
+        // These are also written into the game's real row 0 (value, sources, a history entry on
+        // change, the "has value" flag): some of its code (a motorbike's lean) reads it there, past
+        // the read hooks. The next tick counts whether the game kept what was written.
         if !k.cfg.write_actions.is_empty() {
             let wanted: Vec<usize> = k.cfg.write_actions.iter().filter_map(|n| k.action_id(n)).collect();
             let frame_now = unsafe { camera::frame(base) };
@@ -3378,14 +3425,17 @@ mod game {
                 let Some(st) = (unsafe { hooks::action_state(base, id) }) else { continue };
                 let w = k.written.entry(id).or_insert((0.0, 0, 0));
                 let finished;
+                let src;
                 unsafe {
                     let st = st as *mut u8;
                     let rows = st.add(8).cast::<*mut u32>().read_unaligned();
                     if st.add(4).cast::<u32>().read_unaligned() == 0 || rows.is_null() {
                         continue;
                     }
-                    let src = match hooks::learn::SOURCES[id].load(Ordering::Relaxed) {
-                        0 => 0x00F0_00FF,
+                    // The source of a real press: a value from "none" (0x00F000FF) counts for nothing
+                    // with who reads the row itself. Without a press so far, the binding says it.
+                    src = match hooks::learn::SOURCES[id].load(Ordering::Relaxed) {
+                        0 => hooks::binding_source(st as usize - 0xD0).unwrap_or(0x00F0_00FF),
                         s => s,
                     };
                     let (old_src, old) = (rows.read_unaligned(), f32::from_bits(rows.add(1).read_unaligned()));
@@ -3430,9 +3480,8 @@ mod game {
                 if finished {
                     let (_, kept, lost) = k.written.remove(&id).unwrap();
                     let l = alloc::format!(
-                        "WRITE {}: the game kept the written value on {kept} ticks, overwrote it on {lost} (source {:08x})",
-                        k.name(id),
-                        hooks::learn::SOURCES[id].load(Ordering::Relaxed)
+                        "WRITE {}: the game kept the written value on {kept} ticks, overwrote it on {lost} (source {src:08x})",
+                        k.name(id)
                     );
                     k.log.line(&l);
                 }
@@ -3967,6 +4016,7 @@ mod game {
                 map_moved: 0,
                 map_dragging: false,
                 throttle: 1.0,
+                gas: crate::gas::Gas::NONE,
                 pressure_held: false,
                 world: false,
                 pressure_note: crate::toast::Notice::default(),
@@ -4170,6 +4220,10 @@ mod game {
 
         static PAD_PLAYSTATION: AtomicBool = AtomicBool::new(false);
 
+        static PAD_NINTENDO: AtomicBool = AtomicBool::new(false);
+
+        static FORCED_PROMPTS: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+
         pub(crate) fn set_pad_in_use(pad: bool) {
             if pad {
                 PAD_PLAYSTATION.store(host::os::sony_pad_connected(), Ordering::Relaxed);
@@ -4181,6 +4235,26 @@ mod game {
         /// time a controller takes over): prompts get its buttons' pictures (glyphs.rs).
         pub fn pad_is_playstation() -> bool {
             PAD_PLAYSTATION.load(Ordering::Relaxed)
+        }
+
+        /// A Nintendo Switch Pro Controller or paired Joy-Con is connected (Darner's SDL reader
+        /// tells us every frame): prompts get its labels (glyphs.rs).
+        pub fn pad_is_nintendo() -> bool {
+            PAD_NINTENDO.load(Ordering::Relaxed)
+        }
+
+        pub(crate) fn set_pad_is_nintendo(on: bool) {
+            PAD_NINTENDO.store(on, Ordering::Relaxed);
+        }
+
+        /// A forced controller prompt style from Darner's `DARNER_PROMPTS` (0 auto, 1 Xbox,
+        /// 2 PlayStation, 3 Nintendo): prompts get its pictures (glyphs.rs).
+        pub fn forced_prompts() -> u8 {
+            FORCED_PROMPTS.load(Ordering::Relaxed)
+        }
+
+        pub(crate) fn set_forced_prompts(style: u8) {
+            FORCED_PROMPTS.store(style, Ordering::Relaxed);
         }
 
         /// `host_pad = auto` with a controller in use: prompts keep the game's own buttons (glyphs.rs).

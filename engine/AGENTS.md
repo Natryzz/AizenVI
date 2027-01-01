@@ -28,7 +28,7 @@ Keep work focused, verified, and lightweight. All AI agents (Claude Code, Codex,
 - **Claim before you start:** Comment `claim` on the issue and start once the maintainer replies `assigned to @<you>`. Comment `unclaim` to give it back.
 - **Mandatory search before filing:** Before opening a new issue, **always search** open and closed issues and pull requests (see *Forge & Tools*).
 - **Append to existing issues instead of opening a new one:** If a matching open issue already exists (same crash code, same GPU/driver symptom, or same feature), **post your hardware, build commit, and logs as a comment on that existing issue**. Do NOT open a duplicate.
-- **Required fields for bug reports:** Exact **DARNER version/commit**, **cache state (`fresh cache` vs `existing cache` from which prior version)**, GPU + driver, OS/Proton, profile (`series-s` / `series-x`), env vars/mods, and `bin\darner.exe zip-logs` (plus `SUSPECT_NATIVE_D3D12_DRED=1` for `0x887A0005` / `0x887A0006` GPU hangs).
+- **Required fields for bug reports:** Exact **DARNER version/commit**, **cache state (`fresh cache` vs `existing cache` from which prior version)**, GPU + driver, OS/Proton, profile (`series-s` / `series-x`), env vars/mods, and `bin\darner.exe zip-logs` (plus `DARNER_D3D12_DRED=1` for `0x887A0005` / `0x887A0006` GPU hangs).
 - **Stay strictly on-topic:** No speculative threads, off-topic chat, or logless one-liners.
 
 ## 3. Opening Pull Requests ("Should This Land?" Gate)
@@ -44,14 +44,14 @@ Keep work focused, verified, and lightweight. All AI agents (Claude Code, Codex,
   7. **input-audio-ux:** Fixing controller/KBM input bugs, audio stutter/crackle, and clean F10/launcher UX
   8. **security-ci:** Supply-chain hardening, CI speed/reliability, and anti-malware defenses
 - **Explicit Non-Goals (will be declined or parked):**
-  - **Env-var sprawl:** No new `SUSPECT_NATIVE_*` environment variables or `options.ini` switches unless the PR states a concrete plan to either promote it to default or remove it.
+  - **Env-var sprawl:** No new `DARNER_*` environment variables or `options.ini` switches unless the PR states a concrete plan to either promote it to default or remove it.
   - **Game mods / DMCA risk:** This repo is strictly a compatibility layer. Requests or PRs involving game content mods, copyrighted assets, trademarked icons/logos, or third-party repacks are off the table.
   - **Unmeasured micro-optimizations:** Perf PRs that add locks, `unsafe`, or code complexity without real before/after benchmarks or frame-time p99 numbers will be parked/declined.
   - **Blind prompt-driven PRs (no issue or reproduction):** Do not open PRs from vague prompts (e.g., "fix audio cracks", "optimize CPU") without a linked issue and concrete reproduction steps, log evidence, or a profiler hotspot on current `main`.
   - **Mega-PR bundles & speculative refactors:** One focused change per PR so `git bisect` stays clean.
 - **Keep `MAP.md` current:** A PR that adds, moves or removes a crate, folder or doc updates `MAP.md` in the same PR. `crates/darner-core/tests/repo_map.rs` fails until it does.
-- **State net cost:** In the PR body, state approximate lines added/removed, any new `SUSPECT_NATIVE_*` flags, and any new hot-path work.
-- **Before / After evidence required for `perf`, `shader`, and `gpu` PRs:** Include measured numbers (`darner translate --jobs 8 <path>` wall time — pass the same input path for both measurements, or use the same `SUSPECT_NATIVE_GAME_DIR` when omitting the path — DXIL byte delta, FPS / frame-time p99, or VRAM/RAM delta). For `darner-shader/`, confirm both **wave32 (NVIDIA)** and **wave64 (AMD)** impact. For `darner-gpu/` / RT, check D3D12/Vulkan spec validity (Debug Layer / validation / DRED).
+- **State net cost:** In the PR body, state approximate lines added/removed, any new `DARNER_*` flags, and any new hot-path work.
+- **Before / After evidence required for `perf`, `shader`, and `gpu` PRs:** Include measured numbers (`darner translate --jobs 8 <path>` wall time — pass the same input path for both measurements, or use the same `DARNER_GAME_DIR` when omitting the path — DXIL byte delta, FPS / frame-time p99, or VRAM/RAM delta). For `darner-shader/`, confirm both **wave32 (NVIDIA)** and **wave64 (AMD)** impact. For `darner-gpu/` / RT, check D3D12/Vulkan spec validity (Debug Layer / validation / DRED).
 - **Regression test required (code/bugfix PRs):** Add a unit test covering the fixed edge case or invariant (not required for pure `docs/` or `locales/*.json` PRs).
 - **Honest verification:** Only check build/test/hardware boxes you actually ran.
 - **The test must fail without the fix:** Undo the fix, run the new test, and see it fail before you put the fix back. Say in the PR that you did. A test that still passes with the fix undone does not cover the bug.

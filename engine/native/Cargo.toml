@@ -1,28 +1,29 @@
 [workspace]
 resolver = "3"
-# The game on a PC: `apps/game` is the library its program begins in, `crates/suspect-*` its parts.
+# The game on a PC: `apps/game` is the library its program begins in, `crates/darner-*` its parts.
 members = [
     "apps/game",
-    "crates/suspect-*",
+    "crates/darner-*",
     # TrueKeys (truekeys/README.md): the keyboard and mouse.
     "truekeys/crates/*",
-    "crates/suspect-core",
-    "crates/suspect-deflate",
-    "crates/suspect-formats",
-    "crates/suspect-game",
-    "crates/suspect-loader",
-    "crates/suspect-opus",
-    "crates/suspect-pe",
-    "crates/suspect-tracy",
+    "crates/darner-core",
+    "crates/darner-deflate",
+    "crates/darner-formats",
+    "crates/darner-game",
+    "crates/darner-grips",
+    "crates/darner-loader",
+    "crates/darner-opus",
+    "crates/darner-pe",
+    "crates/darner-tracy",
 ]
 # What ran this game before by standing in for a console. Nothing of it is compiled any more.
 exclude = [
-    "apps/suspect",
-    "crates/suspect-gpu",
-    "crates/suspect-hle",
-    "crates/suspect-pipeline",
-    "crates/suspect-shader",
-    "crates/suspect-ultrawide",
+    "apps/darner",
+    "crates/darner-gpu",
+    "crates/darner-hle",
+    "crates/darner-pipeline",
+    "crates/darner-shader",
+    "crates/darner-ultrawide",
 ]
 
 [workspace.package]
@@ -34,26 +35,27 @@ publish = false
 
 [workspace.dependencies]
 # Internal crates
-suspect-input = { path = "crates/suspect-input" }
-suspect-pc = { path = "crates/suspect-pc" }
-suspect-sound = { path = "crates/suspect-sound" }
-suspect-core = { path = "crates/suspect-core" }
-suspect-pe = { path = "crates/suspect-pe" }
-suspect-loader = { path = "crates/suspect-loader" }
-suspect-formats = { path = "crates/suspect-formats" }
-suspect-game = { path = "crates/suspect-game" }
-suspect-tracy = { path = "crates/suspect-tracy" }
-suspect-deflate = { path = "crates/suspect-deflate" }
+darner-input = { path = "crates/darner-input" }
+darner-pc = { path = "crates/darner-pc" }
+darner-sound = { path = "crates/darner-sound" }
+darner-core = { path = "crates/darner-core" }
+darner-pe = { path = "crates/darner-pe" }
+darner-loader = { path = "crates/darner-loader" }
+darner-formats = { path = "crates/darner-formats" }
+darner-game = { path = "crates/darner-game" }
+darner-grips = { path = "crates/darner-grips" }
+darner-tracy = { path = "crates/darner-tracy" }
+darner-deflate = { path = "crates/darner-deflate" }
 # BCPack, AVX2 with scalar fallback (MIT OR Apache-2.0). Verify cache parity before updating.
 fast-bcpack = "=0.2.0"
-suspect-opus = { path = "crates/suspect-opus" }
+darner-opus = { path = "crates/darner-opus" }
 # TrueKeys, by FiveNine (GPL-3.0-only).
 truekeys-controls = { path = "truekeys/crates/controls" }
 truekeys-runtime = { path = "truekeys/crates/runtime" }
 
 # Darner's own, from the workspace this one lies in: the multiplayer (Menyoo DX12's engine, MIT).
-suspect-coop = { path = "../crates/suspect-coop" }
-suspect-mp = { path = "../crates/suspect-mp" }
+darner-coop = { path = "../crates/darner-coop" }
+darner-mp = { path = "../crates/darner-mp" }
 
 # External crates
 anyhow = "1.0.104"
@@ -101,7 +103,7 @@ opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"
-# Whole-program Fat LTO across crates (`suspect-hle` <-> `suspect-gpu` hot path).
+# Whole-program Fat LTO across crates (`darner-hle` <-> `darner-gpu` hot path).
 lto = "fat"
 
 # The development build: release code generation plus the `diagnostics`

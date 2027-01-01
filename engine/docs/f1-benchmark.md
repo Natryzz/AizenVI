@@ -81,7 +81,7 @@ Stable 30 or Stable 60 never holds, nothing is saved and the note shows the best
 frame, so you can see which limit missed. Any other goal saves its best check.
 
 Every flight runs uncapped, even when your own frame-rate cap is 30. Only an environment variable
-(`SUSPECT_NATIVE_FRAME_RATE`) can keep the cap. The plan page then warns that the FPS numbers stop at
+(`DARNER_FRAME_RATE`) can keep the cap. The plan page then warns that the FPS numbers stop at
 the cap.
 
 ## 4. How long it takes

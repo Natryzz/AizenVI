@@ -77,7 +77,7 @@ RaytracingAccelerationStructure scene_p : register(t249, space1);
 RaytracingAccelerationStructure scene_q : register(t250, space1);
 
 // The bytes (0, 4, 8 or 12) by which the raw view at each host view heap slot begins before the
-// console's view (suspect_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
+// console's view (darner_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
 // view from the heap, except where the sum passes 2^32, as the translation does.
 ByteAddressBuffer view_shifts : register(t253, space1);
 uint shifted(uint slot, uint off) { uint s = view_shifts.Load<uint>(min(slot, 2097151u) * 4); uint b = off + s; return b < s ? off : b; }
@@ -220,9 +220,9 @@ void comp_main()
     {
         uint _177 = min(asuint(asfloat(_39.Load<uint>((min((((_89 + 64u) >> 5u) << 2u), 2147483584u) >> 2u) * 4 + 0))), NULL_SLOT);
         uint _194 = WaveReadLaneFirst(asuint(heap_rwbuf(min(asuint(asfloat(_39.Load<uint>((min((((_119 + 1920u) >> 5u) << 2u), 2147483584u) >> 2u) * 4 + 0))), NULL_SLOT))[min((asuint(asfloat(heap_srv_raw(_177).Load<uint>(shifted(_177, (min(((asuint(table_cbv(asuint(asfloat(_39.Load<uint>((min((((_89 + 352u) >> 5u) << 2u), 2147483584u) >> 2u) * 4 + 0))), 0u)).x & 31u) << 3u), 2147483584u) >> 2u) * 4 + 0)))) + (_75 >> 1u)), 134217727u)].x));
-        _205 = (_194 >> 16u) & 65535u;
-        _206 = ((_194 >> 8u) & 255u) << 4u;
-        _207 = (_194 & 255u) << 4u;
+        _205 = ((_194 >> 16u) & 65535u) | 1u;
+        _206 = ((_194 >> 9u) & 255u) << 4u;
+        _207 = (_194 & 511u) << 4u;
     }
     else
     {

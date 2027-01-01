@@ -60,7 +60,7 @@ RaytracingAccelerationStructure scene_p : register(t249, space1);
 RaytracingAccelerationStructure scene_q : register(t250, space1);
 
 // The bytes (0, 4, 8 or 12) by which the raw view at each host view heap slot begins before the
-// console's view (suspect_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
+// console's view (darner_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
 // view from the heap, except where the sum passes 2^32, as the translation does.
 ByteAddressBuffer view_shifts : register(t253, space1);
 uint shifted(uint slot, uint off) { uint s = view_shifts.Load<uint>(min(slot, 2097151u) * 4); uint b = off + s; return b < s ? off : b; }
@@ -128,8 +128,8 @@ void comp_main()
         float _231 = asfloat(heap_srv_raw(_184).Load<uint>(shifted(_184, (_226 >> 2u) * 4 + 0)));
         float4 _234 = heap_rwbuf(min(asuint(asfloat(_39.Load<uint>((min((((_147 + 1920u) >> 5u) << 2u), 2147483584u) >> 2u) * 4 + 0))), NULL_SLOT))[min((asuint(asfloat(heap_srv_raw(_166).Load<uint>(shifted(_166, (min(_137, 2147483584u) >> 2u) * 4 + 0)))) + _117), 134217727u)];
         uint _236 = asuint(_234.x);
-        uint _242 = ((_236 & 255u) << 4u) | (12u & (((_91 & 1u) | (6u & _111)) << 2u));
-        uint _244 = (((_236 >> 8u) & 255u) << 4u) | (12u & (_91 << 1u));
+        uint _242 = ((_236 & 511u) << 4u) | (12u & (((_91 & 1u) | (6u & _111)) << 2u));
+        uint _244 = (((_236 >> 9u) & 255u) << 4u) | (12u & (_91 << 1u));
         float _245 = float(_242);
         uint _246 = asuint(_245);
         float _247 = float(_244);
@@ -167,7 +167,7 @@ void comp_main()
                 uint _323 = min((((_147 + 320u) >> 5u) << 2u), 2147483584u);
                 uint _329 = min(asuint(asfloat(_39.Load<uint>((_323 >> 2u) * 4 + 0))), NULL_SLOT);
                 uint _335 = min((((_147 + 800u) >> 5u) << 2u), 2147483584u);
-                uint _338 = _236 >> 16u;
+                uint _338 = (_236 >> 16u) | 1u;
                 float4 _344 = heap_tex2d(_311).Load(int3(uint2(_315, _278), 0u));
                 float _347 = _344.x;
                 uint _348 = asuint(_347);

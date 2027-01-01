@@ -886,7 +886,7 @@ pub fn install(base: usize, size: usize, notes: &mut alloc::vec::Vec<String>) ->
             Ok(()) => done.digital = true,
             Err(e) => notes.push(alloc::format!("pressed-bit hooks: {e}")),
         }
-        // (Darner: the game's function with these calls is Darner's own, which calls the four `write_…` itself: [`crate::suspect_pad`].)
+        // (Darner: the game's function with these calls is Darner's own, which calls the four `write_…` itself: [`crate::darner_pad`].)
         done.pad = true;
         let input = [CallSite { call_rva: INPUT_UPDATE_CALL, original_rva: INPUT_UPDATE, replacement: input_update as *const c_void }];
         match status(redirect_with_tail_jumps(base, size, &input, &[])) {
@@ -895,6 +895,18 @@ pub fn install(base: usize, size: usize, notes: &mut alloc::vec::Vec<String>) ->
         }
     }
     done
+}
+
+/// The source of the action's first binding, as a real press puts it into a row (`source << 8 | 1`;
+/// RB 0x300b -> 0x00300b01). `None`: the action has no list of bindings. (From Badjo's patch.)
+///
+/// # Safety
+/// `action` is a live action object, as from [`action_state`] (state - 0xD0).
+pub unsafe fn binding_source(action: usize) -> Option<u32> {
+    let m = ((action + 0x10) as *const usize).read_unaligned();
+    let list = if m > 0x10000 { ((m + 0x10) as *const usize).read_unaligned() } else { 0 };
+    let entry = if list > 0x10000 { ((list + 8) as *const usize).read_unaligned() } else { 0 };
+    (entry > 0x10000).then(|| ((entry as *const u32).read_unaligned() << 8) | 1)
 }
 
 /// The action object's state (`action+0xD0`) for action `id` in the player's pad, if the

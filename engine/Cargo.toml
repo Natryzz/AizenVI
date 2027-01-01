@@ -11,21 +11,21 @@ publish = false
 
 [workspace.dependencies]
 # Internal crates
-suspect-core = { path = "crates/suspect-core" }
-suspect-pe = { path = "crates/suspect-pe" }
-suspect-loader = { path = "crates/suspect-loader" }
-suspect-hle = { path = "crates/suspect-hle" }
-suspect-gpu = { path = "crates/suspect-gpu" }
-suspect-shader = { path = "crates/suspect-shader" }
-suspect-formats = { path = "crates/suspect-formats" }
-suspect-mp = { path = "crates/suspect-mp" }
-suspect-mp-relay = { path = "crates/suspect-mp-relay" }
-suspect-coop = { path = "crates/suspect-coop" }
-suspect-pipeline = { path = "crates/suspect-pipeline" }
-suspect-game = { path = "crates/suspect-game" }
-suspect-archive = { path = "crates/suspect-archive" }
-suspect-pack = { path = "crates/suspect-pack" }
-suspect-tracy = { path = "crates/suspect-tracy" }
+darner-core = { path = "crates/darner-core" }
+darner-pe = { path = "crates/darner-pe" }
+darner-loader = { path = "crates/darner-loader" }
+darner-hle = { path = "crates/darner-hle" }
+darner-gpu = { path = "crates/darner-gpu" }
+darner-shader = { path = "crates/darner-shader" }
+darner-formats = { path = "crates/darner-formats" }
+darner-mp = { path = "crates/darner-mp" }
+darner-mp-relay = { path = "crates/darner-mp-relay" }
+darner-coop = { path = "crates/darner-coop" }
+darner-pipeline = { path = "crates/darner-pipeline" }
+darner-game = { path = "crates/darner-game" }
+darner-archive = { path = "crates/darner-archive" }
+darner-pack = { path = "crates/darner-pack" }
+darner-tracy = { path = "crates/darner-tracy" }
 
 # External crates
 anyhow = "1.0.104"
@@ -44,12 +44,12 @@ iced-x86 = { version = "1.22.0", default-features = false, features = ["std", "d
 # SIMD-accelerated pure-Rust zlib/deflate (Zlib license, runtime AVX2/SSE4.2 dispatch).
 zlib-rs = { version = "0.6.8", default-features = false, features = ["std"] }
 # libdeflate (MIT, built from C with `cc`) through `libdeflater` (Apache-2.0):
-# whole-buffer zlib decoding, `SUSPECT_NATIVE_INFLATE` (default; `zlib-rs` turns it off).
+# whole-buffer zlib decoding, `DARNER_INFLATE` (default; `zlib-rs` turns it off).
 libdeflater = "1.26.1"
 walkdir = "2.5.1"
 # Opus decoding for the console's audio decoder (BSD-3-Clause, pure Rust).
 opus-pure = "0.2.4"
-# The `suspect` binary's global allocator (MIT; Microsoft's mimalloc, built
+# The `darner` binary's global allocator (MIT; Microsoft's mimalloc, built
 # from C++ source with the host compiler, no malloc override).
 mimalloc = { version = "0.1.52", default-features = false }
 
@@ -76,18 +76,18 @@ opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"
-# Across crates: every title call enters `suspect-hle` and crosses into
-# `suspect-gpu`, and without this nothing is inlined over that line.
+# Across crates: every title call enters `darner-hle` and crosses into
+# `darner-gpu`, and without this nothing is inlined over that line.
 lto = "thin"
 
 # The development build: release code generation plus the `diagnostics`
-# feature (`cargo build --profile diag -p suspect-native --features diagnostics`),
+# feature (`cargo build --profile diag -p darner --features diagnostics`),
 # kept in its own folder so it does not evict the plain release build.
 [profile.diag]
 inherits = "release"
 
 # The profiling build: release code generation plus the `tracy` feature
-# (`cargo build --profile tracy -p suspect-native --features tracy`), in its own
+# (`cargo build --profile tracy -p darner --features tracy`), in its own
 # folder beside release and diag.
 [profile.tracy]
 inherits = "release"

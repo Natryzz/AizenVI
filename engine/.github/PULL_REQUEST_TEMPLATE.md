@@ -6,7 +6,7 @@
 - **Why this is the simplest fix (no bloat):** *(Why is this needed, and why isn't it overengineered or solvable with a smaller targeted change?)*
 - **Project Goal:** *(shader-compile-speed / pipeline-caching / stability-crashes / frame-pacing-perf / visual-accuracy / amd-linux-parity / input-audio-ux / security-ci)*
 - **Net cost:** *(approx. lines changed, any new hot-path work, or `unsafe`)*
-- **New `SUSPECT_NATIVE_*` env vars / settings:** *(None — OR name each new flag and state the plan to make it default or remove it)*
+- **New `DARNER_*` env vars / settings:** *(None — OR name each new flag and state the plan to make it default or remove it)*
 - **Overlapping open PRs:** *(None — OR list related/competing PR numbers and how this fits/supersedes them)*
 
 ## Root Cause / Motivation

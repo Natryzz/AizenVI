@@ -7,7 +7,7 @@ import sys
 from collections import Counter, defaultdict
 
 REPO = "TrustNo1/Darner"
-MARKER = "<!-- suspect-related-prs -->"
+MARKER = "<!-- darner-related-prs -->"
 HUB_LIMIT = 8
 BIG_PR_FILES = 40
 MIN_GRAPHQL_POINTS = 100

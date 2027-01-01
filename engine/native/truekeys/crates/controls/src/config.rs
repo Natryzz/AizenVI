@@ -93,6 +93,13 @@ pub struct Target {
     pub toggle: bool,
 }
 
+impl Target {
+    /// Whether an action gets the throttle level ([`LEVEL`]) for as long as the key is held.
+    pub fn drives_level(&self) -> bool {
+        !self.tap && matches!(self.what, What::Action(_, _, v) if v == LEVEL)
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Section {
     pub name: String,
@@ -167,6 +174,8 @@ pub struct Mouse {
     /// Vehicles: the follow camera's auto-center (camera.rs): 0 on (the game's), 1 off, 2 auto
     /// (held for a moment after the mouse moves).
     pub vehicle_auto_center: u8,
+    /// Vehicles: milliseconds until a held gas key gives full gas (gas.rs); 0: at once.
+    pub gas_rise_ms: u16,
 }
 
 impl Default for Mouse {
@@ -188,6 +197,7 @@ impl Default for Mouse {
             menu_pointer_speed: 1.0,
             phone_navigation_sensitivity: 0.0,
             vehicle_auto_center: 1,
+            gas_rise_ms: 0,
         }
     }
 }
@@ -235,7 +245,8 @@ pub struct Config {
     /// The world map: a drag moves the map the other way / the wheel zooms the other way.
     pub map_drag_invert: bool,
     pub map_wheel_invert: bool,
-    /// Actions the mod also writes into the game's own rows (write-side test).
+    /// Actions the mod also writes into the game's own rows, for game code that reads those itself:
+    /// a motorbike's and a bicycle's lean, unless the file names others.
     pub write_actions: Vec<String>,
     /// Action whose whole object is dumped 80 ms into every key press (SNAP lines).
     pub snap_action: Option<String>,
@@ -263,7 +274,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { sections: Vec::new(), aim_key: None, tap_ms: 120, hold_ms: 220, wheel_ms: 120, wheel_gap_ms: 130, host_pad: HostPad::Auto, log: false, log_reads: false, pressure_key: Some(0xA4), pressure_counts: 500.0, pressure_note: true, vodka: false, pressure_actions: Vec::new(), map_pan_speed: 600.0, map_cursor_speed: 1.0, map_click_slop: 30, write_watch: false, map_drag_invert: false, map_wheel_invert: false, write_actions: Vec::new(), snap_action: None, caller_action: None, watch_action: None, scan_action: None, rebind: Vec::new(), memscan_action: None, rebind_copy: Vec::new(), native_actions: Vec::new(), keybind: Vec::new(), kinds: Vec::new(), mouse: Mouse::default() }
+        Config { sections: Vec::new(), aim_key: None, tap_ms: 120, hold_ms: 220, wheel_ms: 120, wheel_gap_ms: 130, host_pad: HostPad::Auto, log: false, log_reads: false, pressure_key: Some(0xA4), pressure_counts: 500.0, pressure_note: true, vodka: false, pressure_actions: Vec::new(), map_pan_speed: 600.0, map_cursor_speed: 1.0, map_click_slop: 30, write_watch: false, map_drag_invert: false, map_wheel_invert: false, write_actions: alloc::vec!["VEH_MOVE_UD".into()], snap_action: None, caller_action: None, watch_action: None, scan_action: None, rebind: Vec::new(), memscan_action: None, rebind_copy: Vec::new(), native_actions: Vec::new(), keybind: Vec::new(), kinds: Vec::new(), mouse: Mouse::default() }
     }
 }
 
@@ -830,6 +841,7 @@ impl Config {
             "menu_pointer_speed" => m.menu_pointer_speed = num(0.05, 10.0)?,
             "phone_navigation_sensitivity" => m.phone_navigation_sensitivity = num(0.0, 4.0)?,
             "zoom_scale" => m.zoom_scale = flag()?,
+            "gas_rise_ms" => m.gas_rise_ms = num(0.0, 5000.0)? as u16,
             "vehicle_auto_center" => {
                 m.vehicle_auto_center = match value.to_ascii_lowercase().as_str() {
                     "on" | "true" | "1" | "yes" => 0,
@@ -1150,6 +1162,17 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
 "#;
 
     #[test]
+    fn the_gas_rises_only_if_the_file_says_so() {
+        assert_eq!(Config::parse("").0.mouse.gas_rise_ms, 0);
+        let (c, notes) = Config::parse("[mouse]\ngas_rise_ms = 750\n[car]\nW = VEH_ACCELERATE*level\nS = VEH_BRAKE\n");
+        assert!(notes.is_empty() && c.mouse.gas_rise_ms == 750, "{notes:?}");
+        let chain = c.chain("car", false);
+        let drives = |key| c.lookup(&chain, key).unwrap().iter().any(Target::drives_level);
+        assert!(drives(u16::from(b'W')) && !drives(u16::from(b'S')));
+        assert_eq!(Config::parse("[mouse]\ngas_rise_ms = -5\n").1.len(), 1);
+    }
+
+    #[test]
     fn pressure_options() {
         let (c, notes) = Config::parse("[options]\nthrottle_reset_ms = 2000\n");
         assert!(notes.is_empty(), "{notes:?}");
@@ -1452,6 +1475,13 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
             let t = c.lookup(&c.chain(state, false), e).expect("E in a vehicle");
             assert!(t.iter().any(|t| matches!(&t.what, What::Layer(n) if n == "talk")), "{state}");
         }
+        // G answers what asks for the pad's A at the wheel, and H what asks for its X.
+        for state in ["car", "motorbike", "boat"] {
+            for (key, action) in [("G", "INTERACT_POS"), ("G", "VEH_HORN"), ("H", "INTERACT_NEG")] {
+                let t = c.lookup(&c.chain(state, false), key_code(key).unwrap()).expect("bound in a vehicle");
+                assert!(t.iter().any(|t| matches!(&t.what, What::Action(n, ..) if n == action)), "{state}: {key} {action}");
+            }
+        }
         for state in ["heli", "plane"] {
             let has_talk = c.lookup(&c.chain(state, false), e).is_some_and(|t| t.iter().any(|t| matches!(&t.what, What::Layer(n) if n == "talk")));
             assert!(!has_talk, "{state}: no talk layer");
@@ -1461,6 +1491,19 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
             assert!(c.binds_in("talk", key_code(k).unwrap()), "{k} replies");
             assert!(c.lookup(&talk, key_code(k).unwrap()).is_some());
         }
+    }
+
+    #[test]
+    fn space_held_makes_the_parachutes_smoke() {
+        let (c, notes) = Config::parse(include_str!("../../../config/truekeys.ini"));
+        assert!(notes.is_empty(), "{notes:?}");
+        let (space, spare) = (key_code("Space").unwrap(), key_code("F24").unwrap());
+        // The game reads it from one key only, which nothing else is on.
+        let on = |code| c.keybind.iter().filter(|(_, k)| *k == code).map(|(n, _)| n.as_str()).collect::<Vec<_>>();
+        assert!(on(spare).contains(&"PARACHUTE_SMOKE") && on(spare).iter().all(|n| *n == "PARACHUTE_SMOKE" || n.starts_with("MELEE_GRAPPLE_ATTACK")));
+        assert!(on(space).contains(&"JUMP") && on(space).contains(&"PARACHUTE_DEPLOY") && !on(space).contains(&"PARACHUTE_SMOKE"));
+        let t = c.lookup(&c.chain("foot", false), space).expect("Space on foot");
+        assert!(t.len() == 1 && t[0].hold && matches!(t[0].what, What::Key(k) if k == spare), "{t:?}");
     }
 
     #[test]
@@ -1474,6 +1517,18 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
             assert!(t.iter().any(|t| matches!(t.what, What::Key(k) if k == key_code("F23").unwrap())));
         }
         assert!(c.lookup(&c.chain("car", false), r).is_none());
+        // Without a gun only a short press does: held, R belongs to the prompt that asks for it.
+        for aim in [false, true] {
+            let t = c.lookup(&c.with_layer(c.chain("foot", aim), "melee"), r).expect("[melee] R");
+            let (kick, choke) = (key_code("F23").unwrap(), key_code("F24").unwrap());
+            let on = |key: u16| t.iter().filter(|t| matches!(t.what, What::Key(k) if k == key)).map(|t| (t.short, t.hold, t.tap)).collect::<Vec<_>>();
+            assert_eq!(on(kick), [(true, false, false)]);
+            // Whoever holds somebody chokes them with R held, and nothing kicks or punches along with it.
+            assert_eq!(on(choke), [(true, false, false), (false, true, false)]);
+            let does = |key: u16| c.keybind.iter().filter(|(_, k)| *k == key).map(|(n, _)| n.as_str()).collect::<Vec<_>>();
+            assert!(does(choke).contains(&"MELEE_GRAPPLE_ATTACK_HOLD_ON") && !does(choke).iter().any(|n| n.starts_with("MELEE_ATTACK")));
+            assert!(!does(kick).iter().any(|n| n.starts_with("MELEE_GRAPPLE")), "one key per action");
+        }
     }
 
     #[test]
@@ -1491,8 +1546,8 @@ WheelUp = SNIPER_ZOOM_IN_SECONDARY
             assert!(t.iter().any(|t| matches!(t.what, What::Key(k) if k == key_code("F23").unwrap())));
         }
         let f23 = key_code("F23").unwrap();
-        for a in ["MELEE_ATTACK", "MELEE_ATTACK_HOLD_ON", "MELEE_GRAPPLE_ATTACK"] {
-            assert!(c.keybind.iter().any(|(n, kc)| *kc == f23 && n == a), "{a}");
+        for (a, key) in [("MELEE_ATTACK", f23), ("MELEE_ATTACK_HOLD_ON", f23), ("MELEE_GRAPPLE_ATTACK", key_code("F24").unwrap())] {
+            assert!(c.keybind.iter().any(|(n, kc)| *kc == key && n == a), "{a}");
         }
     }
 

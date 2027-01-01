@@ -20,7 +20,7 @@ import sys
 import urllib.request
 
 API = 'https://git.gtahub.st/api/v1/repos/TrustNo1/Darner'
-AGENT = 'suspect-agent-kit'   # the forge answers Python's default User-Agent with 403
+AGENT = 'darner-agent-kit'   # the forge answers Python's default User-Agent with 403
 
 # Windows-1252's 0x80-0x9F as characters; ISO-8859-1 leaves them as C1 controls.
 HI = '\u20AC\u0081\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u008D\u017D\u008F\u0090\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u009D\u017E\u0178'
@@ -188,7 +188,7 @@ def self_test():
         ('"p95 < 20 ms and > 5" is not a placeholder', count(ok.replace('Fine', 'p95 < 20 ms and > 5')) == 0),
         ('an HTML comment', count(ok.replace('Fine', '<!-- DETAILS -->')) == 1),
         ("no Claude Code line (the kit's default)", count(ok.replace('Written with AI assistance (Claude Code).', '')) == 1),
-        ('a user folder path', count(ok.replace('Fine', 'C:\\Users\\someone\\AppData\\Local\\suspect\\logs')) == 1),
+        ('a user folder path', count(ok.replace('Fine', 'C:\\Users\\someone\\AppData\\Local\\darner\\logs')) == 1),
         ('C:\\Users\\<name> and %USERPROFILE% are fine', count(ok.replace('Fine', 'C:\\Users\\<name>\\x and %USERPROFILE%\\x and C:\\Users\\Public\\x')) == 1),   # the <name> placeholder only
         ('the user and PC names', count(ok.replace('Fine', 'built by Someone on BOX-01'), user='someone', pc='box-01') == 2),
         ('a name inside another word is not flagged', count(ok.replace('Fine', 'someoneelse'), user='someone') == 0),

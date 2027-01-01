@@ -61,7 +61,7 @@
 //
 // The LDS words. On the console thread (0, 0), when it is a lane of the copy, writes LDS dword 0 = 0 and dword 1
 // = 0xffffffff (0x1c0-0x1cc; 0x58b8-0x58c4 in the second copy) before the copy's max and min (0x3c0, 0x414; read
-// at 0x4b4). When it is not, nothing writes them; the translator's by_hash (suspect-shader emit/by_hash/code.rs)
+// at 0x4b4). When it is not, nothing writes them; the translator's by_hash (darner-shader emit/by_hash/code.rs)
 // has every lane of the copy write them. Here thread (0, 0) of the group writes both identities before every copy
 // that runs, whichever copy it belongs to, then a barrier, the copy's lanes' atomics, a barrier: a group whose
 // thread 0 is dry and other lanes water gets the least and greatest of the copy's own lanes, by_hash's values.
@@ -138,7 +138,7 @@ cbuffer UserData : register(b0, space0) { uint4 ud[3]; };   // ud[1].z the side 
 cbuffer UserData : register(b0, space0) { uint4 ud[2]; };
 #endif
 
-#ifndef SUSPECT_NATIVE_PACK_TABLES
+#ifndef DARNER_PACK_TABLES
 ByteAddressBuffer table_lists : register(t252, space1);
 ByteAddressBuffer view_shifts : register(t253, space1);
 #endif
@@ -154,7 +154,7 @@ static const uint MAX_BYTE = 2147483584u;
 static const uint MAX_ELEMENT = 134217727u;
 
 // ---- views ----
-#ifdef SUSPECT_NATIVE_PACK_TABLES
+#ifdef DARNER_PACK_TABLES
 // The native renderer's pack: the views, constants and raw buffers at the registers the programs' `.tabled` files name, bound by the root
 // signature. AT(<the full grid's>, <the tiled program's>) where the two have different ones.
 #ifdef WATER_LAMP_TILES
@@ -415,7 +415,7 @@ uint udiv_c(uint n, uint d)
     return q;
 }
 
-#ifndef SUSPECT_NATIVE_PACK_TABLES
+#ifndef DARNER_PACK_TABLES
 // The views, each read from its table once at the start: the tables' lists do not change within a
 // dispatch. A slot keeps its bound min(word, 999999).
 static Raw rA_0;

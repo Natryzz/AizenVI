@@ -192,7 +192,7 @@ pub fn line(args: core::fmt::Arguments<'_>) {
     let from = buf.n;
     let _ = buf.write_fmt(args);
     if let Ok(said) = core::str::from_utf8(&buf.b[from..buf.n]) {
-        crate::suspect::says(said);
+        crate::darner::says(said);
     }
     let _ = buf.write_str("\n");
     {

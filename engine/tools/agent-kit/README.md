@@ -126,15 +126,15 @@ A `runs.psd1` in the run folder (outside the repo and the game folder). Fill in 
     Name   = 'x1'                                    # used in the backup names
     Root   = 'C:\darner-runs\x1'                     # the run folder: outside the repo and the game folder
     Repo   = 'C:\src\Darner'                         # play-rig.ps1 comes from <Repo>\scripts (default: this kit's checkout)
-    # Each build is <Root>\<name>\darner.exe. Label = the SUSPECT_NATIVE_BUILD_NAME it was built with (the log header's version=).
+    # Each build is <Root>\<name>\darner.exe. Label = the DARNER_BUILD_NAME it was built with (the log header's version=).
     Builds = @{
         main = @{ Sha256 = 'FILL-AFTER-BUILD'; Label = 'x1-main-<commit>' }
         new  = @{ Sha256 = 'FILL-AFTER-BUILD'; Label = 'x1-<head>-on-<commit>' }
     }
     Order  = @('main', 'new', 'main', 'new', 'new')
-    Set    = @('SUSPECT_NATIVE_SKIP_START=1')                # every run; SUSPECT_NATIVE_EXIT_AFTER_WORLD_S is added from ExitAfterWorldS
+    Set    = @('DARNER_SKIP_START=1')                # every run; DARNER_EXIT_AFTER_WORLD_S is added from ExitAfterWorldS
     ExitAfterWorldS = 60
-    RunSet = @{ 5 = @('SUSPECT_NATIVE_SOME_SWITCH=1') }      # extra switches for single runs (run number = position in Order)
+    RunSet = @{ 5 = @('DARNER_SOME_SWITCH=1') }      # extra switches for single runs (run number = position in Order)
     HeaderRequire = @()                              # regexes the log's first line must match
     HeaderForbid  = @()                              # regexes it must not match
     ParseScript   = 'x1-parse.ps1'                   # optional, in Root: -Log <file> -Object; its properties go to results.csv

@@ -234,6 +234,203 @@ dependencies = [
 ]
 
 [[package]]
+name = "darner"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "clap",
+ "darner-archive",
+ "darner-core",
+ "darner-game",
+ "darner-gpu",
+ "darner-hle",
+ "darner-loader",
+ "darner-pack",
+ "darner-pe",
+ "darner-shader",
+ "darner-tracy",
+ "flate2",
+ "memchr",
+ "mimalloc",
+ "rustls",
+ "sha2",
+ "tempfile",
+ "tracing",
+ "ureq",
+ "walkdir",
+ "windows",
+ "windows-sys 0.61.2",
+ "zip",
+]
+
+[[package]]
+name = "darner-archive"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "darner-shader",
+ "memchr",
+ "zlib-rs",
+]
+
+[[package]]
+name = "darner-coop"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "darner-mp",
+ "darner-mp-relay",
+ "tempfile",
+ "tracing",
+ "windows",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "darner-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "thiserror",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "darner-formats"
+version = "0.1.0"
+
+[[package]]
+name = "darner-game"
+version = "0.1.0"
+dependencies = [
+ "darner-core",
+ "darner-formats",
+ "darner-loader",
+ "thiserror",
+ "tracing",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "darner-gpu"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "cc",
+ "darner-core",
+ "darner-formats",
+ "darner-pipeline",
+ "darner-shader",
+ "darner-tracy",
+ "tracing",
+ "windows",
+ "windows-sys 0.61.2",
+ "zlib-rs",
+]
+
+[[package]]
+name = "darner-hle"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "darner-coop",
+ "darner-core",
+ "darner-formats",
+ "darner-game",
+ "darner-gpu",
+ "darner-loader",
+ "darner-mp",
+ "darner-pe",
+ "darner-tracy",
+ "libdeflater",
+ "opus-pure",
+ "serde_json",
+ "tracing",
+ "windows",
+ "windows-sys 0.61.2",
+ "zlib-rs",
+]
+
+[[package]]
+name = "darner-loader"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "darner-core",
+ "darner-pe",
+ "darner-tracy",
+ "iced-x86",
+ "thiserror",
+ "tracing",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "darner-mp"
+version = "0.1.0"
+
+[[package]]
+name = "darner-mp-relay"
+version = "0.1.0"
+dependencies = [
+ "darner-mp",
+]
+
+[[package]]
+name = "darner-pack"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "darner-archive",
+ "darner-shader",
+ "flate2",
+]
+
+[[package]]
+name = "darner-pe"
+version = "0.1.0"
+dependencies = [
+ "object",
+ "thiserror",
+]
+
+[[package]]
+name = "darner-pipeline"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "darner-core",
+ "darner-tracy",
+ "tracing",
+]
+
+[[package]]
+name = "darner-shader"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "darner-tracy",
+ "thiserror",
+ "windows",
+ "windows-sys 0.61.2",
+ "zlib-rs",
+]
+
+[[package]]
+name = "darner-tracy"
+version = "0.1.0"
+dependencies = [
+ "tracy-client",
+ "tracy-client-sys",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "derive_arbitrary"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -688,9 +885,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
@@ -748,203 +945,6 @@ name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
-
-[[package]]
-name = "suspect-archive"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "memchr",
- "suspect-shader",
- "zlib-rs",
-]
-
-[[package]]
-name = "suspect-coop"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "suspect-mp",
- "suspect-mp-relay",
- "tempfile",
- "tracing",
- "windows",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "suspect-core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "thiserror",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "suspect-formats"
-version = "0.1.0"
-
-[[package]]
-name = "suspect-game"
-version = "0.1.0"
-dependencies = [
- "suspect-core",
- "suspect-formats",
- "suspect-loader",
- "thiserror",
- "tracing",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "suspect-gpu"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "cc",
- "suspect-core",
- "suspect-formats",
- "suspect-pipeline",
- "suspect-shader",
- "suspect-tracy",
- "tracing",
- "windows",
- "windows-sys 0.61.2",
- "zlib-rs",
-]
-
-[[package]]
-name = "suspect-hle"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "libdeflater",
- "opus-pure",
- "serde_json",
- "suspect-coop",
- "suspect-core",
- "suspect-formats",
- "suspect-game",
- "suspect-gpu",
- "suspect-loader",
- "suspect-mp",
- "suspect-pe",
- "suspect-tracy",
- "tracing",
- "windows",
- "windows-sys 0.61.2",
- "zlib-rs",
-]
-
-[[package]]
-name = "suspect-loader"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "iced-x86",
- "suspect-core",
- "suspect-pe",
- "suspect-tracy",
- "thiserror",
- "tracing",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "suspect-mp"
-version = "0.1.0"
-
-[[package]]
-name = "suspect-mp-relay"
-version = "0.1.0"
-dependencies = [
- "suspect-mp",
-]
-
-[[package]]
-name = "suspect-native"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "clap",
- "flate2",
- "memchr",
- "mimalloc",
- "rustls",
- "sha2",
- "suspect-archive",
- "suspect-core",
- "suspect-game",
- "suspect-gpu",
- "suspect-hle",
- "suspect-loader",
- "suspect-pack",
- "suspect-pe",
- "suspect-shader",
- "suspect-tracy",
- "tempfile",
- "tracing",
- "ureq",
- "walkdir",
- "windows",
- "windows-sys 0.61.2",
- "zip",
-]
-
-[[package]]
-name = "suspect-pack"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "flate2",
- "suspect-archive",
- "suspect-shader",
-]
-
-[[package]]
-name = "suspect-pe"
-version = "0.1.0"
-dependencies = [
- "object",
- "thiserror",
-]
-
-[[package]]
-name = "suspect-pipeline"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "suspect-core",
- "suspect-tracy",
- "tracing",
-]
-
-[[package]]
-name = "suspect-shader"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "suspect-tracy",
- "thiserror",
- "windows",
- "windows-sys 0.61.2",
- "zlib-rs",
-]
-
-[[package]]
-name = "suspect-tracy"
-version = "0.1.0"
-dependencies = [
- "tracy-client",
- "tracy-client-sys",
- "windows-sys 0.61.2",
-]
 
 [[package]]
 name = "syn"

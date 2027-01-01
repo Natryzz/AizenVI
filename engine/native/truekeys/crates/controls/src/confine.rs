@@ -322,7 +322,7 @@ mod window {
         if lparam & 0xFFFF != HTCLIENT {
             return false;
         }
-        if host::suspect::held_out() {
+        if host::darner::held_out() {
             return false;
         }
         if WANT_OUT.load(Relaxed) {
@@ -363,7 +363,7 @@ mod window {
 
     fn check(hwnd: Hwnd) {
         // Darner: the panel has the pointer, free and visible; the click that closed it is not the game's.
-        if host::suspect::held_out() {
+        if host::darner::held_out() {
             if !PANEL.swap(true, Relaxed) {
                 FOCUS.lock().leave();
             }

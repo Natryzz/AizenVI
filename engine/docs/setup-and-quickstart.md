@@ -18,9 +18,11 @@ Playing on Linux through Steam / Proton? See [Linux / Proton](linux-proton.md); 
 ## 2. First start
 
 ### Step 1: Put `darner.exe` in the game folder
-Copy `darner.exe` into your game folder, beside `game_scarlett_master.exe`, and double-click it. Started with nothing after its name, darner looks for `game_scarlett_master.exe` beside itself (else in the folder `SUSPECT_NATIVE_GAME_DIR` names) and starts the game. No launcher file is needed.
+Copy `darner.exe` into your game folder, beside `game_scarlett_master.exe`, and double-click it. Started with nothing after its name, darner looks for `game_scarlett_master.exe` beside itself (else in the folder `DARNER_GAME_DIR` names) and starts the game. No launcher file is needed.
 
-If the game is not found, the window says so and stays open until you press Enter.
+`darner.exe` can also have a folder of its own. Its first start then asks where the game is and keeps the answer in `game-folder.txt` in the Darner folder (`%LOCALAPPDATA%\darner`); delete that file to be asked again. The folders `native`, `logs`, `mods` and `dlss` are then beside `darner.exe`, not in the game's folder.
+
+If no folder with the game is chosen, the window says so and stays open until you press Enter.
 
 You can also start it from PowerShell, for example to choose the console:
 
@@ -31,7 +33,7 @@ You can also start it from PowerShell, for example to choose the console:
 `--console` on the command line wins over the F1 menu's **Console** row.
 
 ### Step 2: Say yes to the questions of the first start
-- **NVIDIA shader heap (NVIDIA cards).** The driver keeps the game's shaders in a 512 MiB heap by default, which leads to `0x887A0005` "device removed" crashes. When the heap is below 1024 MiB, the start sets it to 2048 MiB: Windows asks for administrator permission, and the game then starts again by itself. If you say no, a file `nv-heap-declined` is left in the Darner folder (`%LOCALAPPDATA%\darner`) and later starts only warn; delete it to be asked again. You can also set it yourself from an **Administrator** PowerShell:
+- **NVIDIA shader heap (NVIDIA cards).** The driver keeps the game's shaders in a 512 MiB heap by default, which leads to `0x887A0005` "device removed" crashes. When the heap is below 1024 MiB, the start sets it to 2048 MiB (1024 MiB on an 8 GB card): Windows asks for administrator permission, and the game then starts again by itself. If you say no, a file `nv-heap-declined` is left in the Darner folder (`%LOCALAPPDATA%\darner`) and later starts only warn; delete it to be asked again. You can also set it yourself from an **Administrator** PowerShell:
   ```powershell
   & "C:\path\to\darner.exe" nv-profile --mb 2048
   ```
@@ -105,7 +107,7 @@ On RX 9060 XT / 9070 / 9070 XT, AMD's shader compiler crashed a few seconds into
 - **F1 > Trainer**: player, vehicle, weapons, world, teleport and more, each option with its own hotkey (**Set hotkey**: Triangle / Y, F or H on its row). **Don't tempt me** takes the tab away until `dont_tempt_me = off` is set in `trainer.ini` (beside `settings.ini`).
 
 ### Update notice
-At each start darner asks the repository once (in the background, 5 s at most, nothing downloaded) whether a newer release is out. If one is, the console and a line at the top of the picture say so. `SUSPECT_NATIVE_UPDATE_CHECK=0` turns it off. Test builds are never told to update.
+At each start darner asks the repository once (in the background, 5 s at most, nothing downloaded) whether a newer release is out. If one is, the console and a line at the top of the picture say so. `DARNER_UPDATE_CHECK=0` turns it off. Test builds are never told to update.
 
 ---
 
@@ -114,7 +116,7 @@ At each start darner asks the repository once (in the background, 5 s at most, n
 - **Saves and settings:** `%LOCALAPPDATA%\darner\data\7952987A\` (`saves\`, `storage\`, `settings.ini`). The same place as earlier Darner builds, so saves carry over.
 - **Shader cache:** `%LOCALAPPDATA%\darner\cache-next` (several GB). Deleting it never touches your saves.
 - **Logs:** `%LOCALAPPDATA%\darner\logs` (the ten newest play logs).
-- **Moving them:** **F1 > Tools > Folders** (Darner folder, Shader cache folder); the next start moves the files. `SUSPECT_NATIVE_HOME`, `SUSPECT_NATIVE_DATA_DIR`, `SUSPECT_NATIVE_CACHE_DIR` and `SUSPECT_NATIVE_PIPELINE_CACHE_DIR` set in Windows win over the menu. `darner.exe config` prints the folders in use.
+- **Moving them:** **F1 > Tools > Folders** (Darner folder, Shader cache folder); the next start moves the files. `DARNER_HOME`, `DARNER_DATA_DIR`, `DARNER_CACHE_DIR` and `DARNER_PIPELINE_CACHE_DIR` set in Windows win over the menu. `darner.exe config` prints the folders in use.
 - **Driver updates:** the compiled pipelines are kept per card and driver, so a driver update starts a fresh set; you can delete old ones to free disk space.
 
 ---
@@ -140,13 +142,13 @@ Saves from earlier Darner builds and other ports of the title use the same Xbox 
 
 ## 6. MFG Unlocker and Streamline DLSS Frame Generation
 
-**F1 > Frame generation > MFG Unlocker** (or `SUSPECT_NATIVE_MFG_UNLOCKER=1`) turns on darner's built-in multi-frame generation unlocker (2x to 6x) on RTX 40 and RTX 50 cards; no extra DLL is needed there.
+**F1 > Frame generation > MFG Unlocker** (or `DARNER_MFG_UNLOCKER=1`) turns on darner's built-in multi-frame generation unlocker (2x to 6x) on RTX 40 and RTX 50 cards; no extra DLL is needed there.
 
 On RTX 20 / 30 cards an external unlocker DLL can be used. It hooks NVIDIA Streamline, not darner's default path:
 
-1. **Unlocker DLL.** darner loads the first `winmm.dll` or `MFGUnlocker.dll` it finds in an `mfg\` or `mfg-unlocker\` folder: in the Darner folder (`SUSPECT_NATIVE_HOME`, else `%LOCALAPPDATA%\darner`), beside `darner.exe`, or one folder above it; else a `winmm.dll` beside `darner.exe`. Or set `SUSPECT_NATIVE_MFG_UNLOCKER_DLL` to the DLL's full path.
-2. **Streamline DLLs (NVIDIA-signed):** `sl.interposer.dll`, `sl.common.dll`, `sl.dlss_g.dll`, `sl.reflex.dll`, `sl.pcl.dll` and `nvngx_dlssg.dll` in one folder: `SUSPECT_NATIVE_STREAMLINE_DIR`, else a `streamline\` or `dlss\` folder beside `darner.exe`, `SUSPECT_NATIVE_DLSS_PATH`, or the folder `darner.exe get-dlss` filled. darner checks the signature of `sl.interposer.dll` first.
-3. With both there, darner picks the Streamline backend by itself (**F1 > Frame generation > Frame generation pacing**, or `SUSPECT_NATIVE_FG_BACKEND`, overrides it; on darner's own path an external unlocker refuses DLSS's generated frames). If a file is missing, the log names it and the folders searched.
+1. **Unlocker DLL.** darner loads the first `winmm.dll` or `MFGUnlocker.dll` it finds in an `mfg\` or `mfg-unlocker\` folder: in the Darner folder (`DARNER_HOME`, else `%LOCALAPPDATA%\darner`), beside `darner.exe`, or one folder above it; else a `winmm.dll` beside `darner.exe`. Or set `DARNER_MFG_UNLOCKER_DLL` to the DLL's full path.
+2. **Streamline DLLs (NVIDIA-signed):** `sl.interposer.dll`, `sl.common.dll`, `sl.dlss_g.dll`, `sl.reflex.dll`, `sl.pcl.dll` and `nvngx_dlssg.dll` in one folder: `DARNER_STREAMLINE_DIR`, else a `streamline\` or `dlss\` folder beside `darner.exe`, `DARNER_DLSS_PATH`, or the folder `darner.exe get-dlss` filled. darner checks the signature of `sl.interposer.dll` first.
+3. With both there, darner picks the Streamline backend by itself (**F1 > Frame generation > Frame generation pacing**, or `DARNER_FG_BACKEND`, overrides it; on darner's own path an external unlocker refuses DLSS's generated frames). If a file is missing, the log names it and the folders searched.
 4. **In game:** set the frame generator to DLSS and turn frame generation on in F1, then pick the multiplier in the unlocker's own menu.
 
 On some setups an external unlocker stays at 2x, for example on RTX 30 cards. On RTX 20 / 30 its hooks can also make DLSS upscaling fail (`0xBAD00004`) while Streamline frame generation still works; a warning is logged. All switches are in [Switches](environment-variables.md).

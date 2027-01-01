@@ -128,6 +128,7 @@
 //   the finite test before site 3 or 5, where the console's register holds what the walk left in it; that
 //   this changes nothing those lanes write is not read.
 
+#include "thirds.hlsli"
 #include "view_heap_layout.hlsli"
 
 static uint _593;
@@ -143,7 +144,7 @@ RaytracingAccelerationStructure scene0 : register(t248, space1);
 RaytracingAccelerationStructure scene1 : register(t249, space1);
 // The host top level of structure view 2 (table at root parameter 1, +0xE0: site 7).
 RaytracingAccelerationStructure scene2 : register(t250, space1);
-// The layer's copies of its bottom levels' triangle positions (crates/suspect-gpu/src/rt.rs, Range):
+// The layer's copies of its bottom levels' triangle positions (crates/darner-gpu/src/rt.rs, Range):
 // a copy is dword 0 the geometries G, dwords 1..G each geometry's first triangle, dword G + 1 the
 // triangles, then from byte 4 (G + 2) 36 bytes a triangle: its vertices' float3 in index order,
 // in the bottom level's space. Read only.
@@ -179,7 +180,7 @@ void rt_count(uint i, bool lanes)
     if (WaveIsFirstLane() && n != 0u)
     {
         uint was;
-#ifndef SUSPECT_NATIVE_NO_RAYS_HLSLI
+#ifndef DARNER_NO_RAYS_HLSLI
         rt_counts.InterlockedAdd(RT_COUNTS_AT + 4u * i, n, was);
 #endif
     }
@@ -11509,7 +11510,7 @@ void comp_main()
                             uint _37016 = min((((_169 + 512u) >> 5u) << 2u), 2147483584u);
                             float _37020 = mad(asfloat(_37012), float(_243), float(_242));
                             precise float _37021 = 3.0f * _37020;
-                            uint _37025 = uint((_37020 == 0.0f) ? 0.0f : _37021);
+                            uint _37025 = whole_thirds((_37020 == 0.0f) ? 0.0f : _37021);
                             bool _37026 = 0u == _36934;
                             uint _37158;
                             uint _37159;

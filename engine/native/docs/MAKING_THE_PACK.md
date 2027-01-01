@@ -109,8 +109,13 @@ Our HLSL has no content of the game in it, so its compiled form may be handed ou
 ## How it is made
 
 `crates/darner-pack`, called by the first start (`apps/darner/src/native/programs.rs`) or by itself:
-`make-pack <the game's folder> <render.pack> [--check] [--against <a pack>] [--before <a pack>]`. With `--raw` it makes `render.raw.pack` alone: the raw forms of five programs
-for Ray Reconstruction (PC_RENDER.md), in a file of the same kind and under the same hashes.
+`make-pack <the game's folder> <render.pack> [--check] [--against <a pack>] [--before <a pack>]`. With `--raw` it makes `render.raw.pack` alone: the raw forms of four programs
+of the reflections and twenty-one of the light for Ray Reconstruction (PC_RENDER.md), in a file of the same kind and under the same hashes.
+
+Programs that are in none of the game's files, because a mod brings them, come one start later: the renderer writes down each it was asked for and does
+not have (`render/met.rs`, `programs-wanted.bin` in the cache), and what is drawn or computed with it is left out in that session. The next start takes
+them over into `render.more.bin` beside the packs and converts them within seconds into `render.more.pack`, which the renderer opens behind the other
+(`Pack::with_more`): where both have a program, the game's own counts. One that cannot be converted is named in that start's log and stays out.
 
 1. Every container out of the game's files (`darner-archive`).
 2. Each through `darner-shader` with the renderer's heap (`set_view_heap_limit(999_999)`, `set_view_title_limit(606_782)`), constants at root views, no
@@ -122,6 +127,8 @@ for Ray Reconstruction (PC_RENDER.md), in a file of the same kind and under the 
 What is made stays in the step's folder with a row for each program and a digest, so a stopped start goes on behind the last whole program.
 The converter makes different programs for NVIDIA, AMD and others and for the most lanes of a wave, so a pack is for one kind of card
 (`nvidia-32`, `amd-64-rdna2`, `amd-64-later`), and is made again when another is put in.
+Cards that are neither NVIDIA's nor AMD's get pixel programs that name barycentrics only where they read them: Intel's Arc A series has none and refuses the
+others, which was two pipelines in five. 468 of 8,616 pixel programs read them and are still refused there. (Not tried on such a card.)
 
 ## AMD's cards (`amd-64-rdna2`, `amd-64-later`)
 
@@ -132,7 +139,9 @@ for AMD's cards (`emit::set_radeon`, all of it Vodka's, see `NOTICE.md`), which 
 * a pixel program reads a place that is the same for all its lanes of the first one, and bounds it after that (`views_of_the_first_lane`). It is the
   last thing done to a program, because the clean-up before it takes such reads away as needless;
 * no lane asks its quad whether it goes on past a kill: on RX 6000 cards killed lanes leave there, on later ones all go on, and what the killed ones
-  write is thrown away;
+  write is thrown away. On RX 6000 cards the neighbours of a killed lane so read textures at a wrong level: thin stepped lines above trees (issue 1303).
+  `DARNER_KILLS_GO_ON=1` has all lanes go on there too, in a pack of its own word, `amd-64-rdna2-going-on`; on trial, since a wrong form of these
+  programs costs AMD's driver the card;
 * what the threads of a group hand each other through a view behind a barrier is coherent for the whole card;
 * `3e28ebd6128bd351` says of its places that they differ between lanes, on RX 6000 cards.
 
@@ -162,8 +171,37 @@ anywhere. The converter's own list (`by_hash/idle_lds_reads.rs`) sends such lane
 programs that were missing there. One of them, the hair's shadows with "Ray-traced local shadows" raised, is where a card stopped for good. That this
 read was the cause has not been shown.
 
-**What a new version costs.** `make` takes the pack of the version before (`--before`), and only what has changed is converted; NVIDIA's cards alone have
-version 4, so no other player's pack is made again.
+**One answer for both halves (version 5).** The console loads a number once for its wave of 64. Here each half loads it for itself, and if somebody
+writes that memory in between, the two halves have two numbers. Where a branch asks for the number and the halves wait for each other behind it, one of
+them then waits for good, and the card with it. The shadow mask builders are such programs: they walk the list of lights, which the game's processor
+writes, into one of two places by turns. `emit::with_agreed_branches` has the lower half's answer count for both at these branches, for one exchange
+more at each (7 to 10 a program); `AGREED` in `darner-pack` names the five builders. Cards with one wave of 64 do not cut a group in two and have
+nothing of this. In the records of lost NVIDIA cards one of the five is by far the most frequent, but that the list was written just then has not been
+shown.
+
+**No rounds for a number of nothing.** `CS_DefragHeap_ProcessFreeRequests` puts freed places of the visibility heap together: as many rounds as the
+count of its lists has bits, with a wait of the whole group in each. It takes that count from the frame's constants and does not look at it: of 0 the
+lowest set bit is -1, and counting down from there takes 4,294,967,295 rounds, which no driver lets a card finish. With
+`emit::with_first_bits_of_nothing` it is 0 for the two builds of the program (`ROUNDS` in `darner-pack`), which then has nothing to do. Another port's
+card was reported to stop in this loop, on Linux; that the count was 0 there, or that ours ever stopped here, has not been shown.
+
+**The light grid at sizes that are no multiple of 32 (version 5 for NVIDIA, 4 for the others).** The renderer asks a grid of tiles of 32 by 32 pixels which
+lights reach glass and other see-through things. The outline of a light was placed by the picture's true size, and a tile's edges by the count of whole
+tiles, so the two were apart by up to a tile toward the right and lower edge: at 1704 by 960 (2560 by 1440 with DLSS Quality) by three quarters of one
+in width. A light missing from a tile it reaches is a dark triangle there. The edges go by the true size now (`by_hash/code.rs`, "Light grid").
+
+**A lamp's shadow, written by one lane and read by all (version 7 for NVIDIA, 6 for the others).** The program that lights by the lamps
+(`5cf00dc39042edaf`) has one lane write the place of a lamp's shadow into the group's memory, and all lanes read it there. Its group is one wave of a
+PC's card, so no meeting stood between, and nothing else said that the lanes see what was written. A fence of the group's memory stands before the read
+now (`emit::with_fenced_lds`), without a wait for the group: not every lane has to come by. That it went wrong on a card was never seen.
+
+**The depth is tested first where only the loops' limit discards (the same version).** The converter ends a loop that goes on for too long, and a pixel
+program then discards. That one discard kept the word from 674 programs that nothing but their colours comes of them, and with it the early test of the
+depth. Now it does not count (`lean_writes_outputs_alone`). `stops.rs` of `darner-pack` names them, for those who have a pack already. What it gains is
+not measured.
+
+**What a new version costs.** `make` takes the pack of the version before (`--before`), and only what has changed is converted. Version 4 of the last
+release was for NVIDIA's cards alone; the next one (5 there, 4 elsewhere) changes some sixty programs for everybody.
 
 ## Programs a driver refuses (NVIDIA, version 4)
 
@@ -194,7 +232,7 @@ Counted in the disassembly of 60 programs of each kind, chosen at random, ready 
 3,292 and 4,919 instructions, other pixel programs 2,367 and 3,403, mesh 1,954 and 2,580, vertex 610 and 766, compute without our own HLSL 5,472 and
 8,666. What a g-buffer program had more:
 
-* the console's rule that 0 times anything is 0, as two compares, an `or` and a select: 198 products against 0.3. `SUSPECT_NATIVE_CLASS_CONE` takes it off
+* the console's rule that 0 times anything is 0, as two compares, an `or` and a select: 198 products against 0.3. `DARNER_CLASS_CONE` takes it off
   where no test of a float's class reads the product. It was off by default. Version 2 has it on for NVIDIA (`emit::set_lean`);
 * the bound of a raw read's address, four instructions for each of some 95 reads: from version 2 on the reads of one view share it, with two each
   (`share_address_bounds`: the same address as long as a view begins less than 2 GiB early, which the short addresses here see to);

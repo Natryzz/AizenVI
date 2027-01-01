@@ -34,7 +34,7 @@ game's program, so its thread-local storage, its exception tables and its handle
 storage, which mapping the exe like a library needed, are gone.
 
 The program needs beside it: `darner_native.dll` (`apps/game`) and `render.pack` with its list `render.pipelines` (PC_RENDER.md). The game's folder is
-the program's own or `SUSPECT_NATIVE_GAME_DIR`.
+the program's own or `DARNER_GAME_DIR`.
 
 ## The start
 
@@ -47,19 +47,19 @@ Before it, `darner.exe` writes the monitor's size into the settings of a player 
 3. Folders: the game's, the player's (`<data>/7952987A/`: `saves`, `storage`, `temp`, `settings.ini`, `crashes.log`), and what can be made again
    (`<cache>/`: `pipelines`, `dstorage`, `images`). In `crashes.log` a crash is written down in two steps: what and where it is first, then the
    stack and what the registers point at, so a second fault meanwhile loses only the rest. A process has one filter for crashes nobody handled, and
-   a library that sets its own takes our place: it is taken back whenever the status lines are written, and the log names the library. The program's own log has one line of it, `the game ends here: …`, with the reason where the engine stops itself for one that is
+   a library that sets its own takes our place: it is taken back whenever the status lines are written, and the log names the library. The program's own log has the same report behind its line `the game ends here: …`, and says why if `crashes.log` could not be written; that line comes with the reason where the engine stops itself for one that is
    known (`system/ending.rs`); after an end at the start, `darner.exe` says the same. What can be made again leaves the last 4 GiB of its disk alone: they are the saves'.
    (The process that only compiles pipelines goes no further than this: PC_RENDER.md, "Pipelines before play".)
 4. Nobody else plays with the same saves (`system/alone.rs`): two would write over each other's. A file in the player's folder is held open that nobody can
    open meanwhile. If another game has it, that one's window comes to the front and this one ends; if it is just about to end, it is waited for.
-5. Mods (`src/mods.rs`): others change the program as it is, before us. The `mods` folders are those `darner.exe` reads (above it, beside it, in `%LOCALAPPDATA%`), then the one beside this program; `SUSPECT_NATIVE_MODS_DIR` names one before them, and then the one in `%LOCALAPPDATA%` is not read; a `winmm.dll` proxy beside `darner.exe` comes first. `SUSPECT_NATIVE_NO_MODS=1`: no folder is read. Mods know the build by the size, the number of sections and the date in the headers in memory, or by the size in Windows' list of modules; the program made is larger than the original by its two sections, so the original's numbers are written to both first (`system/program.rs`, `shows_the_original`). The program's file stays as it is: a mod that reads that one finds ours. While they load they read `darner.exe`'s folder as the program's, and it is the current folder from then on.
+5. Mods (`src/mods.rs`): others change the program as it is, before us. The `mods` folders are those `darner.exe` reads (above it, beside it, in `%LOCALAPPDATA%`), then the one beside this program; a mod's loader beside `darner.exe` that goes by the name of one of Windows' libraries (`winmm.dll`, `xinput1_4.dll`) comes first, unless one of that name lies beside this program. (`darner.exe` itself takes none of them: it asks Windows for the libraries in Windows' own folder, `/DEPENDENTLOADFLAG:0x800`. A mod's `dxgi.dll` there stopped the start before.) `DARNER_NO_MODS=1`: no folder is read. Mods know the build by the size, the number of sections and the date in the headers in memory, or by the size in Windows' list of modules; the program made is larger than the original by its two sections, so the original's numbers are written to both first (`system/program.rs`, `shows_the_original`). The program's file stays as it is: a mod that reads that one finds ours. While they load they read `darner.exe`'s folder as the program's, and it is the current folder from then on.
 6. The settings, for the next steps ask for them.
 7. The engine's recording threads: that step aims the engine's instructions at larger arrays, so it comes before everything that copies instructions.
 8. The card and its device; the size the game draws in; the sound; the changes in the engine; the settings' hook; the renderer.
 9. The system: its services, memory, files, and the last free places of what the program asks others for. One that nobody fills ends the start by name.
 10. Input; it leaves the game alone while our menu is open, and never else: whoever watches a test can take over at any time.
 
-Whatever goes wrong is said in the log, and in a window if there is nobody to read one. What tests ask for (`SUSPECT_NATIVE_SCENE`, `SUSPECT_NATIVE_PC_CENSUS`) comes in
+Whatever goes wrong is said in the log, and in a window if there is nobody to read one. What tests ask for (`DARNER_SCENE`, `DARNER_PC_CENSUS`) comes in
 between and does nothing otherwise.
 
 ## Settings
@@ -108,6 +108,10 @@ instruction each that reads a number of ours. It has not been measured in the ga
 | `ranges`, `tables` | two races between recording threads that a PC's speed brings out |
 | `textures` | streaming of textures names files and levels instead of memory |
 | `small` | the upscaler there is only on the console; a limit on how far the camera turns in a frame; how far reflected light reaches at the finest quality; the limit on how far apart the light's probes are, which the engine overwrote (after "ultra" every other quality was dark, dotted and slow); probes twice as far apart at "ultra" in pictures so large that a ray's 16 bits cannot name them all (above 2560x1440 the lower part had no light but that of lamps); the dark edges when aiming |
+| `requests` | a crash (`+0x1EC8C3D`, reading at 0x28): a request of an object that is emptied while the engine works on it is left alone |
+| `cutscene_question` | a crash (`+0x1d7b3b0`): whether a cutscene plays, asked by a mod while the world loads, is answered with no |
+| `shared_shader` | a crash (`+0x5387667`): a shader that a frame on its way still draws with stays when a setting has the engine make its pictures anew |
+| `event_room` | with 32 groups of jobs waited for at once the engine lost eight of its 40 events and gave out one that does not exist (`+0x55d43ac`) |
 | `budget` | room for the back buffers of this output |
 | `rain_range` | the ground's fog jumped in the rain |
 | `first_person`, `view_angle`, `crowds`, `effects` | what the player's settings ask for |
@@ -119,7 +123,7 @@ instruction each that reads a number of ours. It has not been measured in the ga
 
 ## The census
 
-`SUSPECT_NATIVE_PC_CENSUS=<file>` (`system/census.rs`) counts every call through every import slot and every request for a service, with who asked, a line
+`DARNER_PC_CENSUS=<file>` (`system/census.rs`) counts every call through every import slot and every request for a service, with who asked, a line
 each ten seconds. Of a tour through the city (seven minutes):
 
 | | |
@@ -137,7 +141,7 @@ The game reaches the console's services through 161 small functions of its own. 
 called one of its methods. Eighty-odd are replaced at their first instruction by ours (`system/services.rs` has the table: where, how each
 begins, what stands in its place). So no object of the console's exists any more, and no library is looked for.
 Where another program's hook (a mod's, an overlay's) is at one of them already, ours goes over it, and the log says so. Only the photo service
-is left to whoever was there first.
+is left to whoever was there first. The same goes for the functions for files, streams and memory.
 
 The helper itself is replaced by one that finds nothing. A function that is not in the table then answers "not implemented" (or no, or nothing),
 which the game handles everywhere, and the log says once who asked:
@@ -194,7 +198,7 @@ would want one. **Their number must stay 0009000000000001: the saves are filed u
 ### The game and its machine
 
 `system/title.rs`. The game's number; the names of the machine (the game picks its settings by them); the screen's high range; the folder for other
-files, a real path; no network; the game as a package that is there whole; the add-ons the player says they own (`SUSPECT_NATIVE_OWNED`), and no
+files, a real path; no network; the game as a package that is there whole; the add-ons the player says they own (`DARNER_OWNED`), and no
 others.
 
 ## Memory
@@ -239,8 +243,11 @@ what was in it, for it is often asked for again.
 
 How much the engine aims for (its *budget*) is the console's. A card with less than 10 GiB, or a figure of the player's, lowers it by the same ratio
 for every category. The ten categories together are 1446 MiB on the smaller console (of a pool of 3977), 1029 of them for textures. Of those the engine
-keeps 200 back, and while the textures are over the rest it makes them smaller, down to half in both directions. With a third of an 8 GiB card that was
-490 MiB instead of 829, and roads and signs were blurry there with a gigabyte of the card free.
+keeps 200 back. With a third of an 8 GiB card that was 490 MiB instead of 829, and roads and signs were blurry there with a gigabyte of the card free.
+(The engine also has code that makes all textures smaller while they are over the rest, down to half in both directions, title+0x5497190. It does nothing
+here: a byte switches it on, title+0x7129388, which is nought and which nobody sets. In ten runs, twenty hours, their size was always the whole.
+`DARNER_PC_TEXTURES_SHRINK=1`, a test and not seen in the game yet, sets it while the card has more than Windows gives it, until 512 MiB are free again. A
+player's card of 10 GB had 1750 MiB of textures in place of 996 after a drive, a gigabyte moved out by Windows, and frames that took a third longer.)
 
 So a third of the card is only where it begins (`system/aim.rs`). Once a second, while the card has 128 MiB left before it is near its limit (a tenth of
 it, 512 MiB at the least; textures that only stay for later count as room) and the PC has 2 GiB of memory left, a category that is at its budget gets a
@@ -250,11 +257,14 @@ player's stays as it is. The log's line about streamed memory says what the text
 ## Memory goes back
 
 `system/trim.rs`, from Darner's RAM trim. When the PC has less than a tenth of its memory free (3 to 8 GB), what the graphics driver has mapped of its
-files with programs leaves the game's working set, 4 MiB at a time. `SUSPECT_NATIVE_RAM_TRIM`: `driver-cache` (this), `soft` (other files that are only read as
+files with programs leaves the game's working set, 4 MiB at a time. `DARNER_RAM_TRIM`: `driver-cache` (this), `soft` (other files that are only read as
 well, and also when the game has two fifths of the PC's memory, 6 to 20 GB), `whole` (everything at once, at most every 30 s), `off`. Nothing goes while a
 pipeline is wanted or the driver's threads work, nor for 60 s after that (10 s for other files when memory is short). The log says "memory went back".
 
-`SUSPECT_NATIVE_AUDIO_HEAP_LOCK=1` holds the block with the sounds' waves in memory (`darner-sound/src/memory.rs`).
+For 5.1 the engine asks Windows for loudspeakers at the sides. Where the set's rear pair is at the back (channel mask 0x3F), `darner-sound/src/backs.rs`
+hands them over as the back; Windows would spread them over the front as well. `DARNER_SOUND_BACKS=0` leaves them as they are.
+
+`DARNER_AUDIO_HEAP_LOCK=1` holds the block with the sounds' waves in memory (`darner-sound/src/memory.rs`).
 
 ## Files
 
@@ -263,6 +273,9 @@ The engine has one object for that (its "device" for the game's files) and calls
 never asked for.
 
 - **Paths** all go through one function of the engine's. The game knows two drives: `g:` is its folder, `t:` the folder for what it needs for a while.
+  The player's own drives may have the same letters, and Darner's data may be on one: `storage` (the game's photos and settings) is where the game was
+  told, on any drive. The phone's camera lists that folder first and says "Your game hasn't saved properly" if it cannot: it is made when it went, and
+  the log says why when that does not help ("the game's own folder ... could not be listed").
 - **Files** stay open once opened. Any number of threads read one at once, each at its own place and with a handle of its own that is not opened for
   overlapped reads: the reading thread itself waits for the drive. Windows leaves an overlapped read of bytes it has not got in memory to a few threads
   of its own, and those get no turn while the game keeps the processor busy: a read took 1.1 ms then instead of 0.2 (i5-12400F, NVMe). Every read has
@@ -282,9 +295,12 @@ never asked for.
   that read fails or a piece is damaged, each is read by itself. (Not where a mod changes what is read, and not the textures kept unpacked.)
   All of them stand beside the game's threads (above normal) while they read, or a full processor would not let them go on when the drive has answered,
   and behind them while they unpack, the helpers behind everybody unless the read is urgent. Helpers take urgent reads too: the engine marks nearly all of its reads so.
+  So in play nearly all of them unpack at normal rank. `DARNER_PC_UNPACK_AT_ONCE=<n>` (a test, off) lets only so many unpack at once; one that has waited
+  50 ms for its turn goes all the same.
 - **What fails** because the file cannot be read just then (a drive wakes up, a cable was touched, Windows has no memory for the read) is tried again
   for two seconds, and for ten if the drive has gone. A handle to a drive that went stays dead though the drive is back, so the file is opened anew
-  meanwhile, if it is still the same one. Bytes that make no sense are read once more. Then it is said with file and place, and its bytes are
+  meanwhile, if it is still the same one. Bytes that make no sense are read once more, and
+  then from the drive itself, past Windows' copy in memory, which may be what went bad. Then it is said with file and place, and its bytes are
   nought. Whoever waits goes on. If they make no sense or the file ends before them, and it is one of the game's archives, the player is told once which
   file is damaged (40 seconds over the picture): the engine may wait for what was in it for good, and only show black.
 - **A read into a texture** goes to the renderer's memory for it (`render::landing`), which hears when it is there (`render::landed`).
@@ -294,7 +310,7 @@ never asked for.
 Unpacking a texture takes longer than reading it. `<cache>/dstorage/data.bin` and `index.bin` keep them as they are once unpacked, by file (name, size,
 time), place and format; both files begin with a sum over the unpacking code, and another sum empties them. The layout is that of the versions
 before, so their folders are still good. Data goes first and the entry behind it, each with a sum: a run that ends in the middle costs at most what it
-was writing. At most 20 GB (`SUSPECT_NATIVE_DSTORAGE_CACHE_GB`; 0 = none).
+was writing. At most 20 GB (`DARNER_DSTORAGE_CACHE_GB`; 0 = none).
 
 ## The window
 
@@ -318,10 +334,17 @@ is in front.
 ## The player's things
 
 `src/player/`, for the menu's rows. **Profiles**: `profiles.txt` in the player's folder lists them; the first has its saves where they always were, each
-other one in `profiles/<id>`. `SUSPECT_NATIVE_PROFILE` names the one that plays; with more than one, `darner.exe` asks before it starts this program and sets it (`profile_pick.rs`). Settings are everybody's. **Saves to share**: a zip in `Saves` beside the game's
+other one in `profiles/<id>`. `DARNER_PROFILE` names the one that plays; with more than one, `darner.exe` asks before it starts this program and sets it (`profile_pick.rs`). Settings are everybody's. **Saves to share**: a zip in `Saves` beside the game's
 program, or one put there; it waits in `import-pending` and is put in place at the next start, before the game asks for saves. What it replaces is zipped
-first, nothing that is there is written over, and if a step fails everything is as it was. The game's own settings are in no such zip. **Logs**: the
+first, nothing that is there is written over, and if a step fails everything is as it was. (Windows gives no folder another name while anybody has a
+file in it open, as a virus scanner has new ones for a moment: each step waits up to three seconds for that.) A notice over the picture says how it
+went. The game's own settings are in no such zip. **Logs**: the
 logs, `settings.ini`, `crashes.log` and `bindings.ini` in a new zip in Darner's `logs`, without the player's name in paths.
+
+**Bug bundle** (`src/bug_bundle.rs`): Ctrl+F12 or the row under Folders writes `darner-bug-bundle-<date>.zip` beside the log zip: the picture
+(`render/bundle.rs`), a summary, a scene that goes back to the spot, and what the log zip takes, with the account and
+computer name masked. A thread of its own waits for the card and writes it; the game does not wait. At most 45 MiB. The
+upscaler's inputs and output of the same frame lie in a second zip, `…-upscaler.zip`, of up to 160 MiB.
 
 What would replace or delete something says so and does nothing until it is called again with a yes.
 
@@ -340,13 +363,22 @@ what the others need. When the game has made no progress for half a minute, a th
 nought at `+0x23CF683`, or without that routine at `+0x2215C35` or `+0x2215DA9`). Of such a crash the log says how far the card has come with what each
 queue was given, and where every thread is, a line to each stack (`darner_loader::dump_stacks`).
 
+A thread that crashes while it sets a pipeline in a list has the log name it: its programs, how long ago it was made, and how long ago some list first had
+it (`render::being_set`). NVIDIA's driver has crashed there now and then, with a pipeline that was in use already.
+
 ## Threads
 
 `system/threads.rs`. The engine lays its threads out for fourteen processors of the console. Here Windows says where they run; only their importance is
 passed on, a little lower where there are few processors, and never below "below normal": what asks for "idle", as the thread that loads the streamed
-world does, would wait for seconds behind other programs and the driver's compiler (`SUSPECT_NATIVE_TITLE_PRIORITIES=0`: as it asks). What the engine's arithmetic counts on is kept on every thread: numbers next to nothing are
+world does, would wait for seconds behind other programs and the driver's compiler (`DARNER_TITLE_PRIORITIES=0`: as it asks). What the engine's arithmetic counts on is kept on every thread: numbers next to nothing are
 nothing. The process asks for waits as short as a millisecond, for its own pixels, and for full speed behind other windows. With `record_side` the
 engine's threads that record and send the drawing are as important as those of its jobs.
+
+`system/cores.rs`. A processor may be made of pieces with a cache each (a Ryzen 9's two chiplets), and Windows spreads the threads over all of them. The
+menu's row `cores` (`DARNER_CORES=ccd`; `free`, the default: Windows decides) keeps the process to one piece, that with the largest cache, the first where they are
+alike: a wish with `SetProcessDefaultCpuSets`, not a mask, taken back at once when the row is off. The threads that make pipelines and read files are
+excepted. It is offered where two pieces have six cores or more. Nothing of the kind happens by itself: on processors of the same kind some players
+had fewer long frames with it, others more.
 
 ## The network
 
@@ -360,7 +392,7 @@ error; names are answered only as far as this computer knows them by itself.
 
 - Off until the player hosts, joins or asks for something on the Online tab: before that there is no socket and no thread, and nothing of the game is
   touched but one hook on the script update (`+0x4f677a0`), after which a flag is looked at.
-- From then on the engine takes its step right after the script update, by its own table of addresses (`rvas-1.0.2.1.json`). The game runs that
+- From then on the engine takes its step right after the script update, by its own table of addresses (`rvas-b99f876b.json`). The game runs that
   update on whichever of its worker threads takes it, several a frame: a thread that finds another in the step skips its turn. In a session it puts hooks of its own on functions of the game, comparing the bytes first: 26 places, none of them one this
   port changes, and their bytes are those of this build's file (compared 2026-12-23).
 - Its files are in `online\` beside `settings.ini` (`menyooConfig.ini`), the same as Darner's.
@@ -397,6 +429,17 @@ What the player wrote into `bindings.ini` is theirs. A line that is not understo
 cannot be read is played without, never written to, and counts as soon as it can be. Another text takes its place only as a whole and once it is on
 disk. "All as it was in the beginning" keeps what was there as `bindings.ini.old`.
 
+### External controls
+
+A mod that brings its own keyboard and mouse is found by itself while the mods are loaded. "Another program" in F1 (Controls, Keyboard and mouse controls; from the next start), or `DARNER_PC_CONTROLS=external` before the start, is for
+one that is not: a mod that comes later, or a program beside the game. It wins over `DARNER_MNK` and, as a variable, over the choice in F1, which still shows the kept
+one. TrueKeys, Darner's own controls, the keys as a pad, raw mouse input, the mouse's camera and the key pictures stay off then, and Frame Warp has no
+turning of the camera to go by. The engine's keyboard, F1 and the other panels, and controllers stay as they are; if F1 keeps controllers off, choose
+Auto there first.
+
+It loads nothing. If nobody has the keyboard and the mouse then, take the variable away and start again. The log says `input: external keyboard and
+mouse`.
+
 ## Sound
 
 `crates/darner-sound`. The engine mixes on the processor and plays through Windows by itself. Three things it had left to hardware are ours, on three
@@ -406,6 +449,8 @@ silent it decodes a frame itself. Every ten seconds the log says how many voices
 The engine plays on the output Windows names, if that has spatial sound (`endpoint.rs`). If it has none, or another program has it for itself, the others
 are tried, each also in plain stereo. The engine looks again only when Windows reports another output, so somebody here tells it to, every two seconds
 while there is no sound at all, and when the right output can be had again.
+How many loudspeakers there are the engine asks Windows itself, and picks its layout by that. The log says both ("Windows mixes for … channels").
+On headphones it takes two channels or eight, so an output that says it is headphones and is set to 5.1 (some sound cards) counts as loudspeakers.
 
 ## What nobody has
 
@@ -417,11 +462,11 @@ once which was called:
 
 ## Memory written after it was given back
 
-`SUSPECT_NATIVE_PC_HEAP_CHECK=1` (`system/heap_check.rs`) sets a trap for a mistake that shows only much later, elsewhere: blocks the game gives back to its main
+`DARNER_PC_HEAP_CHECK=1` (`system/heap_check.rs`) sets a trap for a mistake that shows only much later, elsewhere: blocks the game gives back to its main
 heap are filled with a pattern and kept for a while. One that is not as it was filled when its time is over was written to by somebody who had no
 business there any more; the log says what was written, when, and who had given the block back. It costs some speed.
 
-`SUSPECT_NATIVE_PC_HEAP_CHECK=2` (`system/heap_watch.rs`) is the other trap, one that changes nothing of what the game does: it writes down who took each small
+`DARNER_PC_HEAP_CHECK=2` (`system/heap_watch.rs`) is the other trap, one that changes nothing of what the game does: it writes down who took each small
 block of the heaps and who gave it back, and looks at a block whenever it changes hands. A free block's first word says where the next free one is; a
 single write into a block that was given back therefore breaks the list, and what crashes is whoever comes two blocks later. The watch tells a block
 that was written to after it had been given back, one that is given back twice and one that is handed out twice, each with everybody who had to do with
@@ -453,13 +498,13 @@ have to stay as they are. Everything else in the log says it in its own.
 | Every file of the game's | `HUSTLER_TEST_GAME=<its folder>`, `--ignored the_games_own_files` |
 | Textures kept by earlier versions | also `HUSTLER_TEST_UNPACKED=<cache>/dstorage`, `--ignored earlier_versions_kept` |
 | What is in the program | `cargo tree -p darner-native`: no `darner-gpu`, `darner-hle`, `darner-shader` |
-| In the game | `build_own.sh <branch> <tag>`, `render_run.ps1 -Own -More 'SUSPECT_NATIVE_PC_HEAP_CHECK=1'`, on a copy of the saves |
+| In the game | `build_own.sh <branch> <tag>`, `render_run.ps1 -Own -More 'DARNER_PC_HEAP_CHECK=1'`, on a copy of the saves |
 
 ## A build that knows how it is played
 
 The compiler can lay out and inline a program by what really runs often (profile-guided optimization). That takes two builds of `darner_native.dll`:
 
-1. One that counts: `SUSPECT_NATIVE_PROFILE_TRAIN=1`, `-Cprofile-generate` in `RUSTFLAGS` and `--target x86_64-pc-windows-msvc` (so that build scripts do not
+1. One that counts: `DARNER_PROFILE_TRAIN=1`, `-Cprofile-generate` in `RUSTFLAGS` and `--target x86_64-pc-windows-msvc` (so that build scripts do not
    count). It is slower. Whoever plays it gets `profile/play-<process>.profraw` in Darner's folder, written once a minute and at the end
    (`system/training.rs`).
 2. `llvm-profdata merge` makes one `.profdata` of those files (`rustup component add llvm-tools`), and `-Cprofile-use=<file>` builds with it.

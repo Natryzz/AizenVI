@@ -3,15 +3,15 @@
 version = 4
 
 [[package]]
-name = "suspect-audio-tests"
+name = "darner-audio-tests"
 version = "0.0.0"
 dependencies = [
- "suspect-formats",
+ "darner-formats",
  "tracing",
 ]
 
 [[package]]
-name = "suspect-formats"
+name = "darner-formats"
 version = "0.1.0"
 
 [[package]]

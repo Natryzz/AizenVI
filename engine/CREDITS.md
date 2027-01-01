@@ -4,6 +4,8 @@ Darner is the work of everyone below, who wrote its commits: on the line restart
 first commit on 2026-12-01, and on the new base main moved to on 2026-12-10. The projects Darner
 takes code or findings from, with their licences, are named in [NOTICE.md](NOTICE.md). Thank you.
 
+For the Fast Simulation contributors, original revision and licence, see [NOTICE.md](NOTICE.md#where-the-code-comes-from).
+
 The fps increase of the native version is credited to mitto#8477. That version is built on Hustler by CoinTosser (named in NOTICE.md).
 
 The idea to build Darner with profile-guided optimization (PGO) came from StayPRO#4404.
@@ -138,6 +140,7 @@ The name Darner was suggested by [u/Virtual_Spare_3037](https://www.reddit.com/u
 - DoubleD17
 - dsh38
 - duckey-dev
+- dude-VIctory-lmao
 - DueTonight
 - Duff
 - DuskyProjects
@@ -198,6 +201,7 @@ The name Darner was suggested by [u/Virtual_Spare_3037](https://www.reddit.com/u
 - HolyRoses
 - hophaver
 - HQasper
+- HungrySharkNet
 - hussainmussa
 - iBooM72
 - icdmkg2
@@ -467,17 +471,9 @@ The name Darner was suggested by [u/Virtual_Spare_3037](https://www.reddit.com/u
 - Yve
 - ZazaJr24
 - ZBZD-p
+- zebebeu
 - zicrwang
 - 李雨峰
 - 王锐琪
 - 给伊莉雅补魔
 - 蜃晞芒
-
-## AizenVI streaming port
-
-Texture snapshots, host memory budgeting, video memory monitoring, and delayed-read scheduling adapted from TrustNo1/Darner v2026.12.28.01 (GPL-3.0), native/crates/darner-pc/src/render and system/reads.rs.
-https://git.gtahub.st/TrustNo1/Darner/src/tag/v2026.12.28.01
-
-## Shadow and light noise
-
-The longer noise sequence (native/crates/suspect-pc/src/render/long_noise.rs) comes from LarpSandwich Native (GPL-3.0-or-later), by way of Tequila v1.1.0-rc1.

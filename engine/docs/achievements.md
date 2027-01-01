@@ -20,13 +20,15 @@ Delete the file to start again. A damaged line is skipped, not the whole file.
 
 ## The pause menu
 
-On build 1.0.2.1 the title's pause menu gets two more entries, next to its own
+On build b99f876b the title's pause menu gets three more entries, next to its own
 Settings entry:
 
 - **Achievements** opens the achievements page.
-- **Darner menu** closes the pause menu (back to the game) and opens Darner's F1 menu.
+- **Darner menu** opens Darner's F1 menu over the pause menu; the game stays paused.
+- **Quit game** closes the pause menu and opens the F1 menu with **Save and close game**
+  chosen: one more press closes the game. Progress since your last game save is lost. It works with a gamepad.
 
-Both entries are copies of the title's own Settings entry, made with the title's
+All three are copies of the title's own Settings entry, made with the title's
 own menu code. Darner checks the code bytes at each address it uses before it
 adds them. On any other build, or if a check fails, the pause menu is left as it
 is. The log then says why (`pause menu entries: not added`), and when another mod
@@ -70,7 +72,7 @@ gradient in the pause menu's colours without it.
 
 ## Turning them off
 
-F1 > Display and info > Achievements (`SUSPECT_NATIVE_ACHIEVEMENTS=0`) turns the whole
+F1 > Display and info > Achievements (`DARNER_ACHIEVEMENTS=0`) turns the whole
 feature off from the next start: the game's updates are not read, nothing is
 kept or shown, and the pause menu has no Achievements entry (its Darner menu
 entry stays). What was kept before stays in the progress file.
@@ -79,15 +81,15 @@ entry stays). What was kept before stays in the progress file.
 
 Each achievement shows its picture, greyed while locked. The pictures are not in
 this repository (it holds no binary files): `NOTICE.md` (Achievements) links to
-where to get them, `1.png` to `54.png`. Darner finds them:
+where to get them, `1.png` to `55.png`. Darner finds them:
 
 - **Built into the program:** put the files in a folder and name it in
-  `SUSPECT_NATIVE_EMBED_ACH_ICONS_DIR` when building, or put them in
-  `achievement-icons` inside `SUSPECT_NATIVE_EMBED_DLSS_DIR` (by default
+  `DARNER_EMBED_ACH_ICONS_DIR` when building, or put them in
+  `achievement-icons` inside `DARNER_EMBED_DLSS_DIR` (by default
   `target\CompatInputs\achievement-icons`). The same names as `.jpg` work too and
   make a smaller exe. Release builds carry them this way.
 - **Beside the progress:** a program built without them reads
-  `%LOCALAPPDATA%\darner\Achievements\icons\1.png` to `54.png`.
+  `%LOCALAPPDATA%\darner\Achievements\icons\1.png` to `55.png`.
 
 A missing picture is drawn as a simple mark.
 

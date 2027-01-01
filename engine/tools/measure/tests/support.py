@@ -41,8 +41,8 @@ FAKE_HOST = {
 FAKE_HOSTNAME = "TESTHOST"
 
 GOOD_LOG = (
-    "2026-12-06T12:00:00Z INFO suspect 0.1.0 build abc123 console series-s\n"
-    "2026-12-06T12:00:05Z INFO suspect_gpu::host: 60 fps, 16.7 ms/frame 1500 draws/frame\n"
+    "2026-12-06T12:00:00Z INFO darner 0.1.0 build abc123 console series-s\n"
+    "2026-12-06T12:00:05Z INFO darner_gpu::host: 60 fps, 16.7 ms/frame 1500 draws/frame\n"
     "2026-12-06T12:00:10Z INFO pipelines: every queued one is made, the title gets its input\n"
     "2026-12-06T12:05:00Z INFO title exited with 0\n"
 )
@@ -165,9 +165,9 @@ def assert_valid_report(test, report) -> None:
 def make_summary(tag: str = "run", **overrides) -> dict:
     summary = {
         "tag": tag,
-        "suspect": r"C:\Users\Alice\builds\suspect-native.exe",
+        "darner": r"C:\Users\Alice\builds\darner.exe",
         "console": "series-s",
-        "env": {"SUSPECT_NATIVE_DATA_DIR": r"D:\suspect-measure\data", "SUSPECT_NATIVE_UPSCALER": "dlss"},
+        "env": {"DARNER_DATA_DIR": r"D:\darner-measure\data", "DARNER_UPSCALER": "dlss"},
         "extra_args": "",
         "measure_sec": 300,
         "presentmon_version": None,
@@ -207,7 +207,7 @@ def make_csv(intervals, start_ms: float = 0.0, first_na: bool = True, header: st
     stamp = start_ms
 
     def row(cell: str, at_ms: float) -> str:
-        base = f"suspect-native.exe,1234,0x12345678,Hardware,{cell}"
+        base = f"darner.exe,1234,0x12345678,Hardware,{cell}"
         if not with_time:
             return base
         shown = at_ms / 1000.0 if time_unit == "s" else at_ms

@@ -9,14 +9,14 @@ Console titles expect a 16 GB **Unified Memory Architecture (UMA)** where CPU an
 1. **Graphics heap feed (`heapfeed.rs`):** the title's graphics heap is one buffer in the card's memory. Each range the title says it wrote is copied up over the copy queue; no page guards, no byte-by-byte comparing, nothing read back.
 2. **Reserved (tiled) buffers (`sparse.rs`):** ray tracing structures, triangle position pools and streamed geometry get card memory only where it is used, in 64 KiB tiles.
 3. **Pooled placed textures (`texheap.rs`):** textures are cut from heaps that stay, instead of asking Windows for each one.
-4. **Pipelines released to disk (`pipeline/make.rs`):** a graphics pipeline made before any draw needs it is kept only as its blob on disk and made again from it, in milliseconds, at its first draw. Keeping all ~95,000 alive held about 11.7 GB of RAM in one run. The pipelines earlier runs drew with (`drawn-pipelines.txt`) stay resident (`SUSPECT_NATIVE_KEEP_DRAWN_PIPELINES=0` turns that off).
+4. **Pipelines released to disk (`pipeline/make.rs`):** a graphics pipeline made before any draw needs it is kept only as its blob on disk and made again from it, in milliseconds, at its first draw. Keeping all ~95,000 alive held about 11.7 GB of RAM in one run. The pipelines earlier runs drew with (`drawn-pipelines.txt`) stay resident (`DARNER_KEEP_DRAWN_PIPELINES=0` turns that off).
 
 ---
 
 ### 2. Is Ray Tracing on by default? What does Series S vs Series X change?
 - **Ray Tracing:** **F1 > Picture > Ray tracing** is **hardware** by default; **off** is there for weaker cards (takes effect at the next start). It needs DXR tier 1.1. On a card without it the game runs with ray tracing off.
 - **Console:** **F1 > Picture > Console** (next start), or `--console series-s` / `--console series-x` on `darner.exe run`, which wins over the menu. Without either, Series X. The first start picks one from your card ([Setup §3](setup-and-quickstart.md#3-settings-the-f1-menu)); 8 GB cards play Series S.
-- **Resolution:** **F1 > Picture > Resolution** (next start): `1280x720`, `1664x936`, `1920x1080`, `2560x1440`, `3440x1440`, `5120x1440` or `3840x2160`; Native also has `2560x1080`, `3840x1600` and the sizes of 16:10 screens. Also `$env:SUSPECT_NATIVE_RESOLUTION`. On Series S without DLSS, keep `1920x1080` or smaller: larger sizes stop at the start.
+- **Resolution:** **F1 > Picture > Resolution** (next start): `1280x720`, `1664x936`, `1920x1080`, `2560x1440`, `3440x1440`, `5120x1440` or `3840x2160`; Native also has `2560x1080`, `3840x1080`, `3840x1200`, `3840x1600`, `5120x2160` and the sizes of 16:10 screens. Also `$env:DARNER_RESOLUTION`. On Series S without DLSS, keep `1920x1080` or smaller: larger sizes stop at the start.
 - **Upscaler Off** draws the scene at the full output size on Series X (up to 3840x2160); on Series S at the game's own two thirds. **native DLAA** in the upscaler mode row is DLSS at the full output size.
 - Short on video memory? See [Setup: Memory](setup-and-quickstart.md#memory-for-cards-with-less-video-memory).
 
@@ -24,7 +24,7 @@ Console titles expect a 16 GB **Unified Memory Architecture (UMA)** where CPU an
 
 ### 3. How do I go Fullscreen?
 - Press **`Alt + Enter`** in game to switch between a window and borderless fullscreen. The choice is kept for the next start.
-- Or set **F1 > Display and info > Fullscreen (no border)**, or `$env:SUSPECT_NATIVE_DISPLAY_MODE = 'borderless'` before starting `darner.exe`.
+- Or set **F1 > Display and info > Fullscreen (no border)**, or `$env:DARNER_DISPLAY_MODE = 'borderless'` before starting `darner.exe`.
 
 ---
 
@@ -33,14 +33,14 @@ Releases ship `darner.exe` alone. The `.cmd` files, `launch.ps1`, `options.ini`,
 
 - **Start:** put `darner.exe` in the game folder, beside `game_scarlett_master.exe`, and double-click it ([Setup](setup-and-quickstart.md)).
 - **Series S or X:** **F1 > Picture > Console**, or `--console series-s` / `--console series-x` on `darner.exe run`.
-- **Other settings:** the **F1** menu. `SUSPECT_NATIVE_*` variables set before the start still work and win over the menu ([Switches](environment-variables.md)).
+- **Other settings:** the **F1** menu. `DARNER_*` variables set before the start still work and win over the menu ([Switches](environment-variables.md)).
 - **Old `darner-settings.txt`:** it is not read any more; set those settings again in F1.
 - **Linux:** [Linux / Proton](linux-proton.md).
 
 ---
 
 ### 5. Do I still need NVIDIA Profile Inspector? Why did Profile Inspector not stop my crashes?
-- **No.** When NVIDIA's shader heap is below 1024 MiB, the start sets it to 2048 MiB itself (Windows asks for administrator permission once). By hand: `& "C:\path\to\darner.exe" nv-profile --mb 2048` from an **Administrator PowerShell**; `nv-profile` alone shows the value.
+- **No.** When NVIDIA's shader heap is below 1024 MiB, the start sets it to 2048 MiB (1024 MiB on an 8 GB card) itself (Windows asks for administrator permission once). By hand: `& "C:\path\to\darner.exe" nv-profile --mb 2048` from an **Administrator PowerShell**; `nv-profile` alone shows the value.
 - **Why manual Profile Inspector failed for many people:** guides copied from older builds added another port's exe instead of **`darner.exe`**, which leaves `darner.exe` at the default 512 MiB heap (the start-up advisor warns you if it still is).
 - **Manual NVIDIA Profile Inspector steps (if you want them):**
   1. Open `nvidiaProfileInspector.exe`, click **Create new profile** (sun/star icon), name it `darner`.
@@ -48,7 +48,7 @@ Releases ship `darner.exe` alone. The `.cmd` files, `launch.ps1`, `options.ini`,
   3. Find **`0x001ABC0F`** and set it to **`0x80000000`** (2048 MiB) or **`0x40000000`** (1024 MiB).
   4. Click **Add application to current profile** and select your **`darner.exe`** *(not another port's exe)*.
   5. Click **Apply changes** (top right).
-- **If a device-removal crash persists with the heap set:** see the [troubleshooting guide](troubleshooting-and-crashes.md). `SUSPECT_NATIVE_D3D12_DRED=1` records the command list and faulting GPU address.
+- **If a device-removal crash persists with the heap set:** see the [troubleshooting guide](troubleshooting-and-crashes.md). `DARNER_D3D12_DRED=1` records the command list and faulting GPU address.
 
 ---
 
@@ -60,14 +60,14 @@ Releases ship `darner.exe` alone. The `.cmd` files, `launch.ps1`, `options.ini`,
   4. On 16 GB RAM PCs, keep the Windows **pagefile** on, on an SSD (system managed or 16–32 GB).
 - **Stutters / frame drops in new areas:**
   - After a new build, let the first start's shader preload finish, or run **F1 > Shaders > Preload shaders**. The pipelines earlier runs drew with stay resident from the next start on.
-  - Optional tuning switches: `SUSPECT_NATIVE_PIPELINE_WAIT_MS=8` (a per-frame wait budget for graphics pipelines), `SUSPECT_NATIVE_KEPT_MIPS_MB=512` (8–12 GB cards), `SUSPECT_NATIVE_KEEP_GRAPHICS_PIPELINES=1` (keep *all* warmed graphics pipelines: **64 GB+ RAM only**) and `SUSPECT_NATIVE_WAIT_SPIN_US=50` (polling for the title's single-object waits; off by default, at most 200 µs; compare the same route, longer spins can hurt). Details in [Switches](environment-variables.md).
+  - Optional tuning switches: `DARNER_PIPELINE_WAIT_MS=8` (a per-frame wait budget for graphics pipelines), `DARNER_KEPT_MIPS_MB=512` (8–12 GB cards), `DARNER_KEEP_GRAPHICS_PIPELINES=1` (keep *all* warmed graphics pipelines: **64 GB+ RAM only**) and `DARNER_WAIT_SPIN_US=50` (polling for the title's single-object waits; off by default, at most 200 µs; compare the same route, longer spins can hurt). Details in [Switches](environment-variables.md).
   - Keep the game and the shader cache on an **SSD**. **F1 > Tools > Folders > Shader cache folder** moves the cache.
 
 ---
 
 ### 7. How do I switch between Gamepad and Keyboard/Mouse?
 - **Automatic (default):** controllers work; mouse and keyboard stay off until you turn on **F1 > Controls > Mouse and keyboard** (at once, kept in `controls.ini`), after which both work together. **Direct mouse aim** (1:1 camera) is on by default.
-- **Gamepad only or keyboard and mouse only:** **F1 > Controls > Input mode** (`Auto`, `Keyboard & Mouse`, `Gamepad`, `DualSense (native)`; next start), or `$env:SUSPECT_NATIVE_CONTROLS = 'pad'` (or `'mnk'`). Button icons: **Button prompts** (`Auto`, `Xbox`, `PlayStation`, keyboard keys) in the same tab.
+- **Gamepad only or keyboard and mouse only:** **F1 > Controls > Input mode** (`Auto`, `Keyboard & Mouse`, `Gamepad`, `DualSense (native)`; next start). Button icons: **Button prompts** (`Auto`, `Xbox`, `PlayStation`, keyboard keys) in the same tab.
 - Controller remaps, paddles, macros and Create + button combos: **F1 > Controls > Controller bindings**. See [Controls & Input](controls-and-input.md).
 
 ---
@@ -86,7 +86,7 @@ Releases ship `darner.exe` alone. The `.cmd` files, `launch.ps1`, `options.ini`,
 ---
 
 ### 10. Can I disable lens flares or the vignette effect?
-Yes: **F1 > Screen effects** has **Vignette** and **Lens flare** switches (plus aim vignette, depth of field, heat haze and others). Lens flare needs the title's 1.0.2.1 executable; the vignette switch translates the shaders again once.
+Yes: **F1 > Screen effects** has **Vignette** and **Lens flare** switches (plus aim vignette, depth of field, heat haze and others). Lens flare needs the title's b99f876b executable; the vignette switch translates the shaders again once.
 
 ---
 
@@ -97,15 +97,15 @@ Key bindings are not context-sensitive: if one key is on several actions, every 
 
 ### 12. Where are the cache and data folders, and can I move them?
 - **Defaults:** `%LOCALAPPDATA%\darner\data` for saves and settings, `%LOCALAPPDATA%\darner\cache-next` for the shader cache, `%LOCALAPPDATA%\darner\logs` for logs.
-- **Moving them:** **F1 > Tools > Folders** (**Darner folder**, **Shader cache folder**); the next start moves the files. `SUSPECT_NATIVE_HOME`, `SUSPECT_NATIVE_DATA_DIR`, `SUSPECT_NATIVE_CACHE_DIR` and `SUSPECT_NATIVE_PIPELINE_CACHE_DIR` set in Windows win over the menu. `darner.exe config` prints the paths in use.
+- **Moving them:** **F1 > Tools > Folders** (**Darner folder**, **Shader cache folder**); the next start moves the files. `DARNER_HOME`, `DARNER_DATA_DIR`, `DARNER_CACHE_DIR` and `DARNER_PIPELINE_CACHE_DIR` set in Windows win over the menu. `darner.exe config` prints the paths in use.
 - **What is safe:** the cache is made again when deleted (**F1 > Shaders > Clear shader cache**); `data` holds saves and must be kept.
 
 ---
 
 ### 13. How do I report a bug?
-Use **F1 > Zip logs for a bug report** (on the bar under the list; or `darner.exe zip-logs`). It zips the newest logs and settings with your user name taken out and shows the zip in File Explorer. Check it, then attach it to an issue at [git.gtahub.st/TrustNo1/Darner/issues](https://git.gtahub.st/TrustNo1/Darner/issues) or post it on the Darner Fluxer server.
+Use **F1 > Zip logs for a bug report** (on the bar under the list; or `darner.exe zip-logs`). It zips the newest logs and settings with your user name taken out and shows the zip in File Explorer. Check it, then attach it to an issue at [git.gtahub.st/TrustNo1/Darner/issues](https://git.gtahub.st/TrustNo1/Darner/issues) or post it on the Darner Fluxer server. For a picture defect, press **Ctrl+F12** where it shows and attach the bug bundle instead: it has the picture and the logs ([what is in it](troubleshooting-and-crashes.md#a-picture-defect-the-bug-bundle)).
 
 ---
 
 ### 14. How do I know a new version is out?
-At each start darner checks once whether a newer release exists; if so, the console and a line at the top of the picture say so. Nothing is downloaded. `SUSPECT_NATIVE_UPDATE_CHECK=0` turns it off. See [Releases](releases.md).
+At each start darner checks once whether a newer release exists; if so, the console and a line at the top of the picture say so. Nothing is downloaded. `DARNER_UPDATE_CHECK=0` turns it off. See [Releases](releases.md).

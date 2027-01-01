@@ -54,14 +54,3 @@ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-## Inter (SIL Open Font License 1.1)
-
-The typeface of the panels and of the windows before the game: `assets/fonts/Inter-Regular.ttf` and `assets/fonts/Inter-SemiBold.ttf`, unchanged, compiled
-into both programs (`native/crates/darner-pc/src/panels/f1/overlay/dfont.rs`, `apps/darner/src/preload_ui.rs`).
-
-Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
-
-This Font Software is licensed under the SIL Open Font License, Version 1.1. The licence is in
-`assets/fonts/Inter-LICENSE.txt`, which goes with every release, and is also available with a FAQ at
-http://scripts.sil.org/OFL

@@ -1,5 +1,5 @@
 [package]
-name = "suspect-audio-tests"
+name = "darner-audio-tests"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -8,7 +8,7 @@ publish = false
 [workspace]
 
 [dependencies]
-suspect-formats = { path = "../../crates/suspect-formats" }
+darner-formats = { path = "../../crates/darner-formats" }
 tracing = "0.1.44"
 
 [features]

@@ -72,7 +72,7 @@
 // Slots, bounds and dead writes:
 // - each entry of a table's list (t252, at ((ud + K) >> 5) << 2) is read once, at the start (tl_<table>_<K>), with
 //   no bound: the offset is below 2^29. The console loads each descriptor once into scalar registers (s_load at
-//   the program's start, and table 0 +0x1240 once); the list does not change within a dispatch (suspect-gpu
+//   the program's start, and table 0 +0x1240 once); the list does not change within a dispatch (darner-gpu
 //   draw.rs, table_lists);
 // - each shift of a slot (t253) keeps min(e, 2097151) (a root view of the layer's); the min(.., 2147483584) after
 //   it goes: min(e, 2097151) << 2 is at most 8388604;
@@ -105,9 +105,9 @@
 
 static uint _170;
 
-// With SUSPECT_NATIVE_PACK_TABLES (the native renderer's pack): the views, constants and raw buffers at the registers `c07823591d4c66c0.compute.tabled`
+// With DARNER_PACK_TABLES (the native renderer's pack): the views, constants and raw buffers at the registers `c07823591d4c66c0.compute.tabled`
 // names, bound by the root signature; the words of how early a raw view begins are in a user-data dword, two bits each.
-#ifdef SUSPECT_NATIVE_PACK_TABLES
+#ifdef DARNER_PACK_TABLES
 cbuffer UserData : register(b0, space0) { uint4 ud[3]; };
 cbuffer C_0_5696 : register(b128, space1) { uint4 c_0_5696[9]; };
 cbuffer C_1_320 : register(b129, space1) { uint4 c_1_320[10]; };
@@ -183,7 +183,7 @@ void comp_main()
     uint _73 = _76 % 8u;
     uint _78 = (_76 / 8u) % 8u;
     uint _79 = _55.y;
-    // Each entry of table 1's list read once (the list does not change within a dispatch: suspect-gpu
+    // Each entry of table 1's list read once (the list does not change within a dispatch: darner-gpu
     // draw.rs, table_lists): tl_<table>_<byte offset of the descriptor>.
     uint tl_1_0 = LISTED((_79 >> 5u) << 2u);
     uint tl_1_32 = LISTED(((_79 + 32u) >> 5u) << 2u);
@@ -209,7 +209,7 @@ void comp_main()
     uint _134 = asuint(_132.x);
     uint _136 = asuint(_132.y);
     uint _138 = _55.x;
-    // Each entry of table 0's list read once (the list does not change within a dispatch: suspect-gpu
+    // Each entry of table 0's list read once (the list does not change within a dispatch: darner-gpu
     // draw.rs, table_lists): tl_<table>_<byte offset of the descriptor>.
     uint tl_0_768 = LISTED(((_138 + 768u) >> 5u) << 2u);
     uint tl_0_3520 = LISTED(((_138 + 3520u) >> 5u) << 2u);

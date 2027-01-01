@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Says how fresh the Suspect Native graphify graph is, and whether to suggest an update to the user. Read-only, a few seconds.
+  Says how fresh the Darner graphify graph is, and whether to suggest an update to the user. Read-only, a few seconds.
 
 .DESCRIPTION
   Finds the newest graphify-out\graph.json among the checkout's worktrees, reads its built_at_commit (the end of the
@@ -12,7 +12,7 @@
 
 .EXAMPLE
   & graph-check.ps1
-  & graph-check.ps1 -Files crates/suspect-gpu/src/list/thin.rs
+  & graph-check.ps1 -Files crates/darner-gpu/src/list/thin.rs
   & graph-check.ps1 -SelfTest
 #>
 param(
