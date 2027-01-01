@@ -86,7 +86,7 @@ static class DriveProfile {
     }
     public static void Apply(System.Collections.Specialized.StringDictionary env,string home,ulong mib,int threads){
         Action<string,string> opt=(key,v)=>{
-            key="SUSPECT_NATIVE_"+key;
+            key="DARNER_"+key;
             if(String.IsNullOrEmpty(env[key]))env[key]=v;
         };
         string settings=Path.Combine(home,@"data\7952987A\settings.ini");
@@ -94,34 +94,23 @@ static class DriveProfile {
         // Explicit prompts take precedence over the DualSense input preset.
         string prompts=PromptStyle(menu);
         if(prompts!=null)opt("PROMPTS",prompts);
-        // Match Darner on memory-constrained GPUs. Honor the explicit RRB choice.
+        // The engine is Darner itself, unchanged: only what its own menu has no row for is set here.
+        opt("FAST_SIM","1");
         if(mib>=14336 && !GameSettings.Configured(menu,"rrb"))opt("RRB","1");
-        if(mib>0 && mib<=16384){
-            opt("PIPELINE_BLOBS_MEMORY_MB","256");
-            opt("HOST_RAM_FLOOR_MB","1280");
-            opt("RAM_TRIM_SLICE_MB","2");
-            if(String.IsNullOrEmpty(env["SUSPECT_NATIVE_PRELOAD_CPU"]) &&
-               String.IsNullOrEmpty(env["SUSPECT_NATIVE_PRELOAD_JOBS"]) && !GameSettings.Configured(menu,"preload_workers") && !GameSettings.Configured(settings,"preload_workers"))
-                opt("PRELOAD_THREADS",threads>=4?"2":"1");
-        }
-        // Limit concurrent busy waiting on six-thread machines while keeping short wakeups cheap.
-        if(threads==6)opt("PC_JOB_LOOK","24x4");
-        string weather=env["SUSPECT_NATIVE_WEATHER"];
+        string weather=env["DARNER_WEATHER"];
         if(String.IsNullOrEmpty(weather)&&File.Exists(settings)){
             foreach(string row in File.ReadLines(settings)){
                 string[] p=row.Split(';','#')[0].Split('=');
                 if(p.Length==2&&p[0].Trim().Equals("weather",StringComparison.OrdinalIgnoreCase))weather=p[1].Trim();
             }
         }
-        // The game wets the world in its rainy weathers, but lets no rain fall in free roam without this.
         bool own=String.IsNullOrEmpty(weather)||weather.Equals("game",StringComparison.OrdinalIgnoreCase)||weather.Equals("default",StringComparison.OrdinalIgnoreCase);
-        if(own)opt("RAIN_FIX","1");
         if(Enabled(home,2)&&(own||weather.Equals("rain",StringComparison.OrdinalIgnoreCase)))
             opt("WEATHER_FIX","1");
         var ids=new System.Collections.Generic.List<string>();
         if(Enabled(home,0))ids.Add("9PN4LLBR8RCH");
         if(Enabled(home,1))ids.Add("9PLVSSH8849X");
-        if(ids.Count>0 && String.IsNullOrEmpty(env["SUSPECT_NATIVE_XSTORE_LOCAL_DURABLE_IDS"]))
+        if(ids.Count>0 && String.IsNullOrEmpty(env["DARNER_XSTORE_LOCAL_DURABLE_IDS"]))
             opt("OWNED",String.Join(",",ids));
     }
 }
@@ -163,8 +152,8 @@ class Play {
             }catch(IOException){}catch(UnauthorizedAccessException){}
         };
         warm(Path.Combine(dir,@"native\render.pack"),3);
-        warm(Path.Combine(dir,@"home\cache-next\pipelines\pc\pipelines.list"),8);
-        warm(Path.Combine(dir,@"home\cache-next\pipelines\pc\drawn.bin"),4);
+        warm(Path.Combine(RuntimeHome.Cache(dir),@"pipelines\pc\pipelines.list"),8);
+        warm(Path.Combine(RuntimeHome.Cache(dir),@"pipelines\pc\drawn.bin"),4);
         warm(Path.Combine(dir,@"dlss\nvngx_dlss.dll"),64);
         warm(Path.Combine(RuntimeHome.Desktop?dir:Extras.Home,@"xess\libxess_fg.dll"),24);
         warm(Path.Combine(dir,@"native\render.pipelines"),64);
@@ -337,7 +326,7 @@ class Play {
     static void Report(string dir) {
         string logs=Path.Combine(Extras.Home,"logs");
         if(!Directory.Exists(logs))return;
-        var files=Directory.GetFiles(logs,"suspect-native-play-*-native.log");
+        var files=Directory.GetFiles(logs,"darner-play-*-native.log");
         Array.Sort(files,StringComparer.Ordinal);
         var text=new System.Text.StringBuilder("AIZENVI 1.0.5   /   PERFORMANCE\r\n\r\nWorld estimate starts after two consecutive intervals with at least 1000 draws/frame. Legacy logs use a 4000 MiB threshold.\r\nMenu time may be included. Compare similar routes.\r\n");
         for(int i=files.Length-1;i>=Math.Max(0,files.Length-3);--i){
@@ -369,17 +358,16 @@ class Play {
         return result;
     }
     static void MatchIcon(string dir,DateTime earliest){
-        string target=Path.Combine(dir,@"native\suspect-native.exe");
+        string target=Path.Combine(dir,@"native\darner.exe");
         string ico=Path.Combine(dir,"GTA VI.ico");
         if(!File.Exists(ico))ico=Path.Combine(dir,"AizenVI.ico");
         DateTime until=DateTime.UtcNow.AddMinutes(45);
         while(DateTime.UtcNow<until){
-            foreach(var p in Process.GetProcessesByName("suspect-native"))using(p){
+            foreach(var p in Process.GetProcessesByName("darner"))using(p){
                 try {
                     if(p.MainWindowHandle==IntPtr.Zero || p.StartTime.ToUniversalTime()<earliest ||
                         !String.Equals(p.MainModule.FileName,target,StringComparison.OrdinalIgnoreCase))continue;
-                    if(!ready){ready=true;Mark("Game window visible");} if(
-                        !(p.MainWindowTitle.StartsWith("SUSPECT NATIVE",StringComparison.OrdinalIgnoreCase)||p.MainWindowTitle=="Aizen"))continue;
+                    if(!ready){ready=true;Mark("Game window visible");}
                     IntPtr h=p.MainWindowHandle;
                     using(var large=new System.Drawing.Icon(ico,48,48))
                     using(var small=new System.Drawing.Icon(ico,16,16)){
@@ -432,7 +420,7 @@ class Play {
                 dir=Distribution.Prepare(args);
                 if(install)return;
             }
-            string exe=Path.Combine(dir,"suspect-native.exe");
+            string exe=Path.Combine(dir,"darner.exe");
             string config=Path.Combine(RuntimeHome.Desktop?dir:Extras.Home,"AizenVI.local");
             var p=Profile.Load(config);
             bool check=Array.IndexOf(args,"--check")>=0;
@@ -449,7 +437,7 @@ class Play {
                 return;
             }
             if(!File.Exists(exe)) throw new FileNotFoundException(exe);
-            foreach(var running in Process.GetProcessesByName("suspect-native"))using(running){
+            foreach(var running in Process.GetProcessesByName("darner"))using(running){
                 if(!running.HasExited)throw new Exception("A session is already running. Wait for it to finish.");
             }
             bool setup=p.Folder.Length==0 || Array.IndexOf(args,"--setup")>=0 || (Control.ModifierKeys&Keys.Shift)!=0;
@@ -460,7 +448,7 @@ class Play {
             if(p.Folder.Length==0){
                 string local=Path.Combine(dir,"AizenVI.controller");
                 if(File.Exists(local))p.Folder=Profile.Find(File.ReadAllText(local).Trim());
-                if(p.Folder.Length==0)p.Folder=Profile.Find(Environment.GetEnvironmentVariable("SUSPECT_NATIVE_GAME_DIR"));
+                if(p.Folder.Length==0)p.Folder=Profile.Find(Environment.GetEnvironmentVariable("DARNER_GAME_DIR"));
             }
             if(setup&&!check){
                 using(var dashboard=new Dashboard(p,dir,config,false,true)){
@@ -476,7 +464,7 @@ class Play {
             }
             string game=p.Folder;
             string file=Path.Combine(game,Profile.Game);
-            var info=new ProcessStartInfo(exe,"run \""+file+"\" --console "+p.ConsoleModel);
+            var info=new ProcessStartInfo(exe,"run \""+file+"\" --execute --console "+p.ConsoleModel);
             info.WorkingDirectory=dir;
             info.UseShellExecute=false; info.CreateNoWindow=true;
             info.RedirectStandardOutput=true;
@@ -488,30 +476,26 @@ class Play {
                 if(File.Exists(Path.Combine(dir,"AizenVI.shared-frame")) || Array.IndexOf(args,"--shared-frame")>=0)env["AIZEN_FRAME_PATH"]="shared";
                 if(Array.IndexOf(args,"--mirror-frame")>=0)env["AIZEN_FRAME_PATH"]="mirror";
             }
-            env["SUSPECT_NATIVE_PRELOAD_WINDOW"]="0";
-            env["AIZEN_PREPARE_FIRST"]="1";
-            env["SUSPECT_NATIVE_GAME_DIR"]=game;
-            env["SUSPECT_NATIVE_HOME"]=Extras.Home;
-            env["SUSPECT_NATIVE_DATA_DIR"]=Path.Combine(Extras.Home,"data");
-            env["SUSPECT_NATIVE_CACHE_DIR"]=RuntimeHome.Cache(dir);
-            env["SUSPECT_NATIVE_MODS_DIR"]=Path.Combine(Extras.Home,"mods");
-            env["SUSPECT_NATIVE_UPDATE_CHECK"]="0"; env["SUSPECT_NATIVE_LOG"]="info";
-            env["SUSPECT_NATIVE_NO_PADS"]="0";
+            env["DARNER_GAME_DIR"]=game;
+            env["DARNER_HOME"]=Extras.Home;
+            env["DARNER_DATA_DIR"]=Path.Combine(Extras.Home,"data");
+            env["DARNER_CACHE_DIR"]=RuntimeHome.Cache(dir);
+            env["DARNER_MODS_DIR"]=Path.Combine(Extras.Home,"mods");
+            env["DARNER_UPDATE_CHECK"]="0"; env["DARNER_LOG"]="info";
+            env["DARNER_NO_PADS"]="0";
             if(RuntimeHome.Desktop){
-                env["SUSPECT_NATIVE_DLSS_PATH"]=Path.Combine(dir,"dlss");
-                env["SUSPECT_NATIVE_STREAMLINE_DIR"]=Path.Combine(dir,"streamline");
+                env["DARNER_DLSS_PATH"]=Path.Combine(dir,"dlss");
+                env["DARNER_STREAMLINE_DIR"]=Path.Combine(dir,"streamline");
             }
             string xess=Path.Combine(RuntimeHome.Desktop?dir:Extras.Home,"xess");
-            if(Directory.Exists(xess))env["SUSPECT_NATIVE_XESS_PATH"]=xess;
-            if(File.Exists(dir+"AizenVI.controller") && !GameSettings.Configured(Path.Combine(Extras.Home,@"data\7952987A\settings.ini"),"frame_generator") && String.IsNullOrEmpty(env["SUSPECT_NATIVE_FRAME_GENERATOR"]) && File.Exists(dir+@"xess\libxess_fg.dll") && File.Exists(dir+@"xess\libxell.dll"))env["SUSPECT_NATIVE_FRAME_GENERATOR"]="xess";
+            if(Directory.Exists(xess))env["DARNER_XESS_PATH"]=xess;
+            if(File.Exists(dir+"AizenVI.controller") && !GameSettings.Configured(Path.Combine(Extras.Home,@"data\7952987A\settings.ini"),"frame_generator") && String.IsNullOrEmpty(env["DARNER_FRAME_GENERATOR"]) && File.Exists(dir+@"xess\libxess_fg.dll") && File.Exists(dir+@"xess\libxell.dll"))env["DARNER_FRAME_GENERATOR"]="xess";
 
             ulong memoryMiB=DriveProfile.PhysicalMiB();
             DriveProfile.Apply(env,Extras.Home,memoryMiB,Environment.ProcessorCount);
-            Mark("RAM MiB "+memoryMiB+" / RRB "+env["SUSPECT_NATIVE_RRB"]+" / job look "+env["SUSPECT_NATIVE_PC_JOB_LOOK"]+" / weather cycle "+env["SUSPECT_NATIVE_WEATHER_FIX"]);
-            const string workers="SUSPECT_NATIVE_SUBRENDER_WORKERS";
-            if(File.Exists(dir+"AizenVI.controller") && Environment.ProcessorCount==6 && String.IsNullOrEmpty(env[workers]) && Array.IndexOf(args,"--auto-workers")<0)env[workers]="5";
+            Mark("RAM MiB "+memoryMiB+" / RRB "+env["DARNER_RRB"]+" / weather cycle "+env["DARNER_WEATHER_FIX"]);
             if(check){
-                if(!File.Exists(file) || !info.CreateNoWindow || env["AIZEN_PREPARE_FIRST"]!="1") {Environment.ExitCode=2;return;}
+                if(!File.Exists(file) || !info.CreateNoWindow) {Environment.ExitCode=2;return;}
                 if(Profile.Find(game)==""||!File.Exists(exe)){Environment.ExitCode=2;return;}
                 return;
             }
@@ -520,8 +504,11 @@ class Play {
             using(var process=new Process{StartInfo=info}){
                 ActivityBridge.Link presence=null;
                 process.OutputDataReceived+=delegate(object sender,DataReceivedEventArgs e){
-                    status.Read(e.Data);
-                    if(e.Data=="aizen starting"){if(!startingGame){startingGame=true;Mark("Engine starting");try{/* Our own id: the host ends once the game is up, and Discord drops the status of a process that is gone. */presence=new ActivityBridge.Link(Process.GetCurrentProcess().Id,x=>Mark("Discord "+x));}catch(Exception){Mark("Discord presence unavailable");}}}
+                    // Darner names the game's program right behind its start.
+                    string said=e.Data;
+                    if(said!=null&&said.StartsWith("native ")&&said.TrimEnd().EndsWith(@"\native\darner.exe",StringComparison.OrdinalIgnoreCase))said="aizen starting";
+                    status.Read(said);
+                    if(said=="aizen starting"){if(!startingGame){startingGame=true;Mark("Engine starting");try{/* Our own id: the host ends once the game is up, and Discord drops the status of a process that is gone. */presence=new ActivityBridge.Link(Process.GetCurrentProcess().Id,x=>Mark("Discord "+x));}catch(Exception){Mark("Discord presence unavailable");}}}
 
                 };
                 process.ErrorDataReceived+=delegate(object sender,DataReceivedEventArgs e){
@@ -529,7 +516,7 @@ class Play {
                 };
                 startupClock.Restart();
                 process.Start();process.BeginOutputReadLine();process.BeginErrorReadLine();
-                Mark("Launch requested (Darner streaming 30)");
+                Mark("Launch requested (Darner)");
                 var warmer=new System.Threading.Thread(()=>WarmStartup(dir,status)){
                     IsBackground=true,Name="Aizen startup reads",Priority=System.Threading.ThreadPriority.BelowNormal
                 };

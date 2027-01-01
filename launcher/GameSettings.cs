@@ -120,7 +120,7 @@ sealed class GameSettings {
     }
     public void Save(){
         if(Changes.Count==0)return;
-        if(Process.GetProcessesByName("suspect-native").Length>0)throw new IOException("Close the game before saving.");
+        if(Process.GetProcessesByName("darner").Length>0)throw new IOException("Close the game before saving.");
         Directory.CreateDirectory(Root);
         var pending=new Dictionary<string,string>();var applied=new List<string>();
         string suffix=".aizen-"+Guid.NewGuid().ToString("N");

@@ -85,7 +85,7 @@ static class SupportReport {
         s.AppendLine("Personal names, paths, addresses and tokens are removed automatically. Read it before you share it.");
         head("Version");
         s.AppendLine("Launcher "+typeof(SupportReport).Assembly.GetName().Version.ToString(3));
-        string engine=Path.Combine(dir,"suspect-native.exe");
+        string engine=Path.Combine(dir,"darner.exe");
         s.AppendLine("Engine SHA-256 "+(File.Exists(engine)?Extras.Hash(engine):"missing"));
         s.AppendLine("Preset "+profile.Label+"   Game folder "+(Profile.Find(profile.Folder)==""?"not found":"found"));
         head("PC");
@@ -108,7 +108,7 @@ static class SupportReport {
             var rows=Tail(file).Split('\n');
             foreach(string row in rows.Skip(Math.Max(0,rows.Length-40)))s.AppendLine(row.TrimEnd());
         }
-        foreach(string file in newest("suspect-native-play-*-native.log")){
+        foreach(string file in newest("darner-play-*-native.log")){
             head("Last session");
             s.AppendLine(Path.GetFileName(file));
             string summary=Play.SessionSummary(file);

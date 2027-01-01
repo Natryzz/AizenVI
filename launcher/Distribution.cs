@@ -41,8 +41,8 @@ static class Distribution {
         using(var gate=new FileStream(Path.Combine(RuntimeHome.Root,"install.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
             if(!probe&&!portable)RuntimeHome.Ensure();
             try{
-                foreach(var file in new[]{"suspect-native.exe","AizenVI.ico","SDL3.dll","sdl3-license.txt","LICENSE","NOTICE.md","CREDITS.md","THIRD-PARTY-NOTICES.md","microsoft-d3d12-license.txt","README.md"})Install(root,file);
-                foreach(string path in new[]{"home","home\\logs","home\\data","home\\cache-next","native"})Directory.CreateDirectory(Path.Combine(root,path));
+                foreach(var file in new[]{"darner.exe","AizenVI.ico","SDL3.dll","sdl3-license.txt","LICENSE","NOTICE.md","CREDITS.md","THIRD-PARTY-NOTICES.md","microsoft-d3d12-license.txt","README.md"})Install(root,file);
+                foreach(string path in new[]{"home","home\\logs","home\\data","home\\cache-darner","native"})Directory.CreateDirectory(Path.Combine(root,path));
                 return root+Path.DirectorySeparatorChar;
             }finally{if(probe&&Directory.Exists(root))Directory.Delete(root,true);}
         }

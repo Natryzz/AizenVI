@@ -24,9 +24,9 @@ class ReleaseTests {
     }
     static void Run(string root,string candidate){
         string trace=Path.Combine(root,"fixture.log");
-        string row="2026-12-31T10:15:10Z INFO suspect_pc::render::frames: 17.2 fps, 58.3 ms a frame, the longest 85.5 ms; 38 fps with generated ones; 3041 of 3234 MiB on the card, 2812 beside it\n"+
-            "INFO suspect_gpu::host: 17.2 fps, 58.3 ms/frame, 5501 draws/frame\n"+
-            "INFO suspect_pc::render::frames: Aizen interval: frames=86 low1=11.70 over50=60 over100=0 cpu=91.2 ram_mib=13622 texture_wait_ms=2.40 texture_make_ms=35.90 buffer_ms=12.00 gpu_wait_ms=0.75 present_ms=23.50 compile_ms=0.00 program_wait_ms=0.00\n";
+        string row="2026-12-31T10:15:10Z INFO darner_pc::render::frames: 17.2 fps, 58.3 ms a frame, the longest 85.5 ms; 38 fps with generated ones; 3041 of 3234 MiB on the card, 2812 beside it\n"+
+            "INFO darner_gpu::host: 17.2 fps, 58.3 ms/frame, 5501 draws/frame\n"+
+            "INFO darner_pc::render::frames: Aizen interval: frames=86 low1=11.70 over50=60 over100=0 cpu=91.2 ram_mib=13622 texture_wait_ms=2.40 texture_make_ms=35.90 buffer_ms=12.00 gpu_wait_ms=0.75 present_ms=23.50 compile_ms=0.00 program_wait_ms=0.00\n";
         string offRow=row.Replace(" 38 fps with generated ones;","").Replace("17.2 fps","21.3 fps");
         Put(trace,row+row+row.Replace("5501 draws","100 draws")+offRow+offRow);
         string detail=Play.FrameReport(trace);
@@ -34,9 +34,9 @@ class ReleaseTests {
         Put(trace,row+row.Substring(0,132));
         Check(Play.FrameReport(trace)=="","partial interval excluded");
         string old=Path.Combine(root,"1.0.0"),shared=Path.Combine(root,"shared");
-        string list=@"home\cache-next\pipelines\pc\pipelines.list";
+        string list=@"home\cache-darner\pipelines\pc\pipelines.list";
         Put(Path.Combine(old,list),"cached");
-        Put(Path.Combine(old,@"home\cache-next\bad.dll"),"skip");
+        Put(Path.Combine(old,@"home\cache-darner\bad.dll"),"skip");
         Put(Path.Combine(old,@"native\render.pack"),"pack");
         Put(Path.Combine(old,@"native\render.pack.from"),"compatibility");
         Put(Path.Combine(old,@"native\render.raw.pack"),"broken");
@@ -52,7 +52,7 @@ class ReleaseTests {
         RuntimeHome.Migrate(root);
         Check(File.ReadAllText(Path.Combine(shared,list))=="cached"&&File.ReadAllText(Path.Combine(old,list))=="cached","cache copied and original preserved");
         Check(File.Exists(Path.Combine(shared,@"native\render.pack.from"))&&File.Exists(Path.Combine(shared,@"native\render.pack"))&&!File.Exists(Path.Combine(shared,@"native\render.raw.pack"))&&!File.Exists(Path.Combine(shared,@"native\prepared.txt")),"only undamaged shader packs with metadata");
-        Check(!File.Exists(Path.Combine(shared,@"home\cache-next\bad.dll"))&&!Directory.Exists(Path.Combine(shared,@"home\data"))&&File.ReadAllText(Path.Combine(old,@"home\data\saves\slot"))=="keep","saves and binaries excluded");
+        Check(!File.Exists(Path.Combine(shared,@"home\cache-darner\bad.dll"))&&!Directory.Exists(Path.Combine(shared,@"home\data"))&&File.ReadAllText(Path.Combine(old,@"home\data\saves\slot"))=="keep","saves and binaries excluded");
         Put(Path.Combine(shared,list),"new");RuntimeHome.Migrate(root);
         Check(File.ReadAllText(Path.Combine(shared,list))=="new","repeat launch keeps newer cache");
         string clean=Path.Combine(root,"clean");RuntimeHome.Migrate(clean);

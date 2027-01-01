@@ -32,7 +32,7 @@ $resources+='/r:System.Net.Http.dll'
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $compiler=Join-Path $env:WinDir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-$files=@('suspect-native.exe','AizenVI.ico','SDL3.dll','sdl3-license.txt','LICENSE','NOTICE.md','CREDITS.md','THIRD-PARTY-NOTICES.md','microsoft-d3d12-license.txt','README.md')
+$files=@('darner.exe','AizenVI.ico','SDL3.dll','sdl3-license.txt','LICENSE','NOTICE.md','CREDITS.md','THIRD-PARTY-NOTICES.md','microsoft-d3d12-license.txt','README.md')
 $resources+=@(foreach($name in $files){
     $path=if($name -eq 'README.md'){"..\$name"}elseif($name -eq 'AizenVI.ico'){$name}else{"runtime\$name"}
     if(!(Test-Path -LiteralPath $path)){throw "Missing $path. See BUILD.md"}

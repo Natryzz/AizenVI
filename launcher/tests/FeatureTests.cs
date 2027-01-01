@@ -84,9 +84,9 @@ class FeatureTests {
             Check(Throws(()=>SaveBackups.Create(home))&&!Directory.GetFiles(Path.Combine(home,"backups"),"*.partial").Any(),"unreadable save leaves no archive behind");
     }
     static string Interval(string fps,int frames,int over50,int over100,string longest,bool generated){
-        return "2026-12-31T10:15:10Z INFO suspect_pc::render::frames: "+fps+" fps, 50.0 ms a frame, the longest "+longest+" ms; "+(generated?"40 fps with generated ones; ":"")+"3041 of 3234 MiB on the card\n"+
-            "INFO suspect_gpu::host: "+fps+" fps, 50.0 ms/frame, 5501 draws/frame\n"+
-            "INFO suspect_pc::render::frames: Aizen interval: frames="+frames+" low1=11.70 over50="+over50+" over100="+over100+" cpu=91.2 ram_mib=13622 texture_wait_ms=2.40 texture_make_ms=35.90 buffer_ms=12.00 gpu_wait_ms=0.75 present_ms=23.50 compile_ms=0.00 program_wait_ms=0.00\n";
+        return "2026-12-31T10:15:10Z INFO darner_pc::render::frames: "+fps+" fps, 50.0 ms a frame, the longest "+longest+" ms; "+(generated?"40 fps with generated ones; ":"")+"3041 of 3234 MiB on the card\n"+
+            "INFO darner_gpu::host: "+fps+" fps, 50.0 ms/frame, 5501 draws/frame\n"+
+            "INFO darner_pc::render::frames: Aizen interval: frames="+frames+" low1=11.70 over50="+over50+" over100="+over100+" cpu=91.2 ram_mib=13622 texture_wait_ms=2.40 texture_make_ms=35.90 buffer_ms=12.00 gpu_wait_ms=0.75 present_ms=23.50 compile_ms=0.00 program_wait_ms=0.00\n";
     }
     static void Metrics(string root){
         string file=Path.Combine(root,"metrics.log");
@@ -125,12 +125,12 @@ class FeatureTests {
         Func<string,string> with=weather=>{
             File.WriteAllText(file,weather==null?"[picture]\r\n":"[effects]\r\nweather = "+weather+" ; mine\r\n");
             var env=new System.Collections.Specialized.StringDictionary();DriveProfile.Apply(env,home,24576,6);
-            return env["SUSPECT_NATIVE_RAIN_FIX"]+"/"+env["SUSPECT_NATIVE_WEATHER_FIX"];
+            return env["DARNER_RAIN_FIX"]+"/"+env["DARNER_WEATHER_FIX"];
         };
-        Check(with(null)=="1/1"&&with("game")=="1/1","rain falls with the game's own weather");
+        Check(with(null)=="/1"&&with("game")=="/1","the weather goes round with the game's own weather");
         Check(with("classic")=="/"&&with("rain")=="/1","a chosen weather keeps its own rain");
-        var off=new System.Collections.Specialized.StringDictionary();off["SUSPECT_NATIVE_RAIN_FIX"]="0";DriveProfile.Apply(off,home,24576,6);
-        Check(off["SUSPECT_NATIVE_RAIN_FIX"]=="0","rain that was turned off stays off");
+        var off=new System.Collections.Specialized.StringDictionary();off["DARNER_RAIN_FIX"]="0";DriveProfile.Apply(off,home,24576,6);
+        Check(off["DARNER_RAIN_FIX"]=="0","a switch the player set stays");
     }
     static void Presets(string root){
         string file=Path.Combine(root,"preset.ini"),tail="[menu]\r\nvolumetrics_quality = mine\r\n";
@@ -153,7 +153,7 @@ class FeatureTests {
     }
     static string Lines(int second,double fps,int draws,int card,int room){
         string t="2027-01-01T10:"+(second/60).ToString("00")+":"+(second%60).ToString("00")+".500000Z  INFO ";var c=System.Globalization.CultureInfo.InvariantCulture;
-        return t+"suspect_pc::render::frames: "+fps.ToString("F1",c)+" fps, 1.0 ms a frame, the longest 52.7 ms; "+card+" of "+room+" MiB on the card, 2078 beside it\r\n"+t+"suspect_gpu::host: "+fps.ToString("F1",c)+" fps, 1.0 ms/frame, "+draws+" draws/frame\r\n"+t+"suspect_pc::render::frames: Aizen interval: frames=109 low1=15.01 cpu=88.5 ram_mib=10011\r\n";
+        return t+"darner_pc::render::frames: "+fps.ToString("F1",c)+" fps, 1.0 ms a frame, the longest 52.7 ms; "+card+" of "+room+" MiB on the card, 2078 beside it\r\n"+t+"darner_gpu::host: "+fps.ToString("F1",c)+" fps, 1.0 ms/frame, "+draws+" draws/frame\r\n"+t+"darner_pc::render::frames: Aizen interval: frames=109 low1=15.01 cpu=88.5 ram_mib=10011\r\n";
     }
     // What the launcher shows of past play comes from logs of any PC, and from logs that end anywhere.
     static void PastSessions(string root){
@@ -161,12 +161,12 @@ class FeatureTests {
         Check(Sessions.Latest(Path.Combine(root,"no such folder"),6).Length==0&&Sessions.Latest(folder,6).Length==0,"no logs, no sessions");
         var json=new System.Web.Script.Serialization.JavaScriptSerializer();var all=new StringBuilder("noise\r\n");
         for(int i=0;i<24;i++)all.Append(Lines(i*5,i<2?240:i==12?230:i>21?235:92.4,i<2?300:i==12?1700:i>21?200:5200,9000,15000));
-        string fast=Path.Combine(folder,"suspect-native-play-20270101-100000-1-native.log");Put(fast,all+"2027-01-01T10:02:00.5Z  INFO suspect_pc::render::frames: 91");
+        string fast=Path.Combine(folder,"darner-play-20270101-100000-1-native.log");Put(fast,all+"2027-01-01T10:02:00.5Z  INFO darner_pc::render::frames: 91");
         var one=(System.Collections.Generic.Dictionary<string,object>)json.DeserializeObject(json.Serialize(Sessions.Read(fast)));var r=((object[])one["r"]).Cast<object[]>().ToArray();
         Check(r.Length==20&&Convert.ToDouble(r[0][1])==92.4&&Convert.ToInt32(r[0][0])==0,"a fast PC keeps its FPS, loading and the closing menu are cut off");
         Check(r.Count(x=>Convert.ToInt32(x[7])==1)==1&&Convert.ToInt32(r[10][7])==1,"the map in the middle is told from play");
         Check(Convert.ToInt32(one["safe"])==13500&&Convert.ToInt32(r[3][5])==88&&Convert.ToInt32(r[3][4])==2078,"card limit, processor and memory are read");
-        Put(Path.Combine(folder,"suspect-native-play-20270101-090000-2-native.log"),Lines(0,20,5000,1,2));Put(Path.Combine(folder,"suspect-native-play-20270101-080000-3-native.log"),"");
+        Put(Path.Combine(folder,"darner-play-20270101-090000-2-native.log"),Lines(0,20,5000,1,2));Put(Path.Combine(folder,"darner-play-20270101-080000-3-native.log"),"");
         using(new FileStream(fast,FileMode.Open,FileAccess.Write,FileShare.ReadWrite))Check(Sessions.Latest(folder,6).Length==1,"too short logs are left out, a log in use is readable");
     }
     // Copies of the real profile. The originals are only read.

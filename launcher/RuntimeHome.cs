@@ -10,13 +10,15 @@ static class RuntimeHome {
     internal static bool Desktop;
     internal static readonly string Local=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"AizenVI","engine");
     internal static string Shared {get{return Desktop?Local:Path.Combine(Root,"shared");}}
-    internal static string Cache(string runtime){return Path.Combine(runtime,@"home\cache-next");}
+    // Darner's own cache where this PC has one: the same engine has the same use for it, and nothing is compiled twice.
+    static readonly string Theirs=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"darner\cache-next");
+    internal static string Cache(string runtime){return Desktop&&Directory.Exists(Theirs)?Theirs:Path.Combine(runtime,@"home\cache-darner");}
     internal static void RequireClosed(){
-        foreach(var running in Process.GetProcessesByName("suspect-native"))using(running)
+        foreach(var running in Process.GetProcessesByName("darner"))using(running)
             if(!running.HasExited)throw new IOException("Close the game before replacing saves.");
     }
     internal static void RequireIdle(){
-        foreach(var name in new[]{"suspect-native","suspect-native-maker"})
+        foreach(var name in new[]{"darner","darner-native"})
             foreach(var running in Process.GetProcessesByName(name))using(running)
                 if(!running.HasExited)throw new IOException("Close the game and wait for preparation to finish before opening AizenVI.");
     }

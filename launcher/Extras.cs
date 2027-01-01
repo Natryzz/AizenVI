@@ -134,8 +134,8 @@ static class Extras {
                         busy=true;status.Text="Installing "+names[idx]+"...";btn.Enabled=false;
                         await Task.Run(delegate{
                             if(idx==3){Intel();return;}
-                            var psi=new ProcessStartInfo(Path.Combine(dir,"suspect-native.exe"),idx==1?"get-dlss":"get-fsr"){WorkingDirectory=dir,CreateNoWindow=true,UseShellExecute=false};
-                            psi.EnvironmentVariables["SUSPECT_NATIVE_HOME"]=Home;
+                            var psi=new ProcessStartInfo(Path.Combine(dir,"darner.exe"),idx==1?"get-dlss":"get-fsr"){WorkingDirectory=dir,CreateNoWindow=true,UseShellExecute=false};
+                            psi.EnvironmentVariables["DARNER_HOME"]=Home;
                             using(var proc=Process.Start(psi)){proc.WaitForExit();if(proc.ExitCode!=0)throw new IOException("Download failed. Check your connection and try again.");}
                         });
                         if(!File.Exists(markers[idx]))throw new IOException("Installation could not be verified.");
