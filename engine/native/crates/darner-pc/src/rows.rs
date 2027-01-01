@@ -55,6 +55,8 @@ pub static ROWS: &[Row] = &[
     now("cores", "DARNER_CORES", &["free", "ccd"]),
     now("fog_filter", "DARNER_FOG_FILTER", &["1", "0"]),
     now("water_filter", "DARNER_WATER_FILTER", &["0", "1"]),
+    now("hair", "DARNER_PC_RENDER_HAIR", crate::render::hair::CHOICES),
+    now("glass_color", "DARNER_GLASS_COLOR", &["0", "1"]),
     always("rebar", "The game writes straight into the card's memory. The renderer needs that and has no other way."),
     always("wc_no_back", "Only the few pictures the game itself reads are copied back."),
     always("inplace_view", "The card reads the game's memory where it is; nothing is copied for it first."),
@@ -76,7 +78,7 @@ pub static ROWS: &[Row] = &[
 ];
 
 /// Which of its values each row has.
-static AT: [AtomicUsize; 32] = [const { AtomicUsize::new(0) }; 32];
+static AT: [AtomicUsize; 40] = [const { AtomicUsize::new(0) }; 40];
 const _: () = assert!(ROWS.len() <= AT.len());
 /// Whether the start's advice is wanted, and what limits the frames is shown.
 static ADVICE: AtomicBool = AtomicBool::new(true);
@@ -137,6 +139,8 @@ pub fn set(key: &str, value: &str) -> bool {
         "cores" => cores::keep(value == "ccd"),
         "fog_filter" => render::smooth::ask_fog(on),
         "water_filter" => render::smooth::ask_water(on),
+        "hair" => return render::hair::set(value),
+        "glass_color" => render::glass::ask(on),
         "audio_heap_lock" => darner_sound::stays(on),
         "skip_title_asserts" => {
             let Some(&(base, bytes)) = TITLE.get() else { return false };
