@@ -339,7 +339,7 @@ class Play {
         if(!Directory.Exists(logs))return;
         var files=Directory.GetFiles(logs,"suspect-native-play-*-native.log");
         Array.Sort(files,StringComparer.Ordinal);
-        var text=new System.Text.StringBuilder("AIZENVI 1.0.4   /   PERFORMANCE\r\n\r\nWorld estimate starts after two consecutive intervals with at least 1000 draws/frame. Legacy logs use a 4000 MiB threshold.\r\nMenu time may be included. Compare similar routes.\r\n");
+        var text=new System.Text.StringBuilder("AIZENVI 1.0.5   /   PERFORMANCE\r\n\r\nWorld estimate starts after two consecutive intervals with at least 1000 draws/frame. Legacy logs use a 4000 MiB threshold.\r\nMenu time may be included. Compare similar routes.\r\n");
         for(int i=files.Length-1;i>=Math.Max(0,files.Length-3);--i){
             string detail=FrameReport(files[i]);
             if(detail.Length>0){text.AppendLine().AppendLine(Path.GetFileName(files[i])).AppendLine(detail);continue;}

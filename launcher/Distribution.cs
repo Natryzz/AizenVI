@@ -5,9 +5,9 @@ using System.Security.Cryptography;
 
 [assembly: AssemblyTitle("AizenVI")]
 [assembly: AssemblyProduct("AizenVI")]
-[assembly: AssemblyVersion("1.0.4.0")]
-[assembly: AssemblyFileVersion("1.0.4.0")]
-[assembly: AssemblyInformationalVersion("1.0.4")]
+[assembly: AssemblyVersion("1.0.5.0")]
+[assembly: AssemblyFileVersion("1.0.5.0")]
+[assembly: AssemblyInformationalVersion("1.0.5")]
 
 static class Distribution {
     static byte[] Digest(Stream s){using(var h=SHA256.Create())return h.ComputeHash(s);}

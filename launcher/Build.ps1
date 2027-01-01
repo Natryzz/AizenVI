@@ -38,5 +38,5 @@ $resources+=@(foreach($name in $files){
     if(!(Test-Path -LiteralPath $path)){throw "Missing $path. See BUILD.md"}
     "/resource:$path,bundle.$name"
 })
-& $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /optimize+ /win32icon:AizenVI.ico /resource:Skyline.gif,Skyline.gif /resource:Vice.png,Vice.png /resource:Title.png,Title.png /resource:Options.tsv,Options.tsv @resources /out:AizenVI-1.0.4-win-x64.exe *.cs
+& $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /optimize+ /win32icon:AizenVI.ico /resource:Skyline.gif,Skyline.gif /resource:Vice.png,Vice.png /resource:Title.png,Title.png /resource:Options.tsv,Options.tsv @resources /out:AizenVI-1.0.5-win-x64.exe *.cs
 if($LASTEXITCODE){throw 'AizenVI build failed'}
