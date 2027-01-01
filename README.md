@@ -1,6 +1,6 @@
 # AizenVI — GTA VI launcher for Windows x64
 
-AizenVI is an independent, open-source launcher for Grand Theft Auto VI (GTA VI) on Windows. It runs the game with [Darner](https://git.gtahub.st/TrustNo1/Darner) v2026.12.28.01, unmodified and built into the one EXE you download. Choose a graphics preset, prepare shaders and pipelines, and import compatible saves. After setup, open the dashboard or launch straight into the game.
+AizenVI is an independent, open-source launcher for Grand Theft Auto VI (GTA VI) on Windows. AizenVI is a Darner fork. Choose a graphics preset, prepare shaders and pipelines, and import compatible saves. After setup, open the dashboard or launch straight into the game.
 
 **[Download AizenVI for Windows](https://github.com/Natryzz/AizenVI/releases/latest)** · **[Join Discord](https://discord.gg/XrKPNMmcdT)** · [Project website](https://natryzz.github.io/AizenVI/) · [Compare presets](#presets)
 
@@ -37,7 +37,7 @@ Choose **Dashboard** under **Startup** to see the launcher before each game, or 
 | --- | --- |
 | Hold **Ctrl** when opening AizenVI | Open the dashboard once |
 | Hold **Shift** when opening AizenVI | Run setup again |
-| **F1** or **F10** in game | Open Darner's menu |
+| **F1** or **F10** in game | Open the in-game menu |
 | **F9** in game | Cycle through the performance overlay |
 | **F4** in game | Show or hide the FPS line |
 
@@ -76,6 +76,6 @@ Settings and saves live under `%APPDATA%\app.aizeniv.build\data\7952987A`. Back 
 
 ## Source and credits
 
-The engine is Darner, by its contributors, under the GPL, version 3 or later. Its authors did not make AizenVI and do not answer for it. The [engine](engine) folder holds the source of the exact version in the EXE, with its [credits](engine/CREDITS.md) and [notices](engine/NOTICE.md). See [BUILD.md](BUILD.md) for building the launcher. Microsoft Direct3D and SDL are provided under their own terms. No affiliation with the game developer, publisher or console manufacturers is implied.
+See [BUILD.md](BUILD.md) for building AizenVI. The [license](engine/LICENSE) is GPL-3.0-or-later, and third-party notices are in [NOTICE.md](engine/NOTICE.md). Microsoft Direct3D and SDL are provided under their own terms. No affiliation with the game developer, publisher or console manufacturers is implied.
 
 Dashboard styles and section definitions adapted from VODKA 0.9.2 under GPLv3. See [dashboard license](launcher/dashboard/LICENSE) and [Archivo font license](launcher/dashboard/fonts/OFL.txt).
